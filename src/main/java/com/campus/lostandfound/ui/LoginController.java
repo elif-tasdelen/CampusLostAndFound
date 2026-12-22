@@ -46,15 +46,20 @@ public class LoginController {
     @FXML
     public void initialize() {
         loginTabs.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> errorLabel.setText(""));
+        // The student types only the number; the mail part is added when the cursor leaves the field.
+        studentIdField.focusedProperty().addListener((obs, wasFocused, focused) -> {
+            String number = getStudentNumber();
+            studentIdField.setText(focused || number.isEmpty() ? number : number + MAIL_SUFFIX);
+        });
     }
 
     @FXML
     protected void onStudentLogin() {
-        String studentId = studentIdField.getText().trim();
-        if (studentId.endsWith(MAIL_SUFFIX)) {
-            studentId = studentId.substring(0, studentId.length() - MAIL_SUFFIX.length());
-        }
-        startLogin(studentId, studentPasswordField.getText(), false);
+        startLogin(getStudentNumber(), studentPasswordField.getText(), false);
+    }
+
+    private String getStudentNumber() {
+        return studentIdField.getText().replace(MAIL_SUFFIX, "").trim();
     }
 
     @FXML
@@ -116,6 +121,7 @@ public class LoginController {
         client.setOnAllItemsReceived(session::replaceAllItems);
         client.setOnItemAdded(session::upsertItem);
         client.setOnItemUpdated(session::upsertItem);
+        client.setOnItemDeleted(session::removeItem);
         client.setOnNotification(session::addNotification);
         client.setOnError(err -> session.addNotification("ERROR: " + err));
         return client;

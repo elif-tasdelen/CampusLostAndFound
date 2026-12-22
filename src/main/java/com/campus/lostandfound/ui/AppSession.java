@@ -136,6 +136,16 @@ public class AppSession {
         notifyItemsChanged();
     }
 
+    public void removeItem(String itemId) {
+        boolean wasSelected = selectedItem != null && selectedItem.getId().equals(itemId);
+        items.removeIf(item -> item.getId().equals(itemId));
+        if (wasSelected) {
+            // Otherwise the table would select the next item, and a request could go to the wrong one.
+            selectedItem = null;
+        }
+        notifyItemsChanged();
+    }
+
     private void notifyItemsChanged() {
         if (onItemsChanged != null) {
             onItemsChanged.run();

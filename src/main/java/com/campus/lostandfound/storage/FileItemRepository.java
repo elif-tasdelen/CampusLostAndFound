@@ -153,6 +153,19 @@ public class FileItemRepository implements ItemRepository {
     }
 
     @Override
+    public Item delete(String itemId) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            items.remove(item);
+            persistInternal();
+            return item;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
     public void persist() {
         lock.writeLock().lock();
         try {

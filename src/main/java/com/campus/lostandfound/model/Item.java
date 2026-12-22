@@ -229,6 +229,14 @@ public abstract class Item implements Reportable {
         return copy;
     }
 
+    /**
+     * Students may delete only their own lost reports, for example after finding the item.
+     * Found items stay until the admin deletes them, because other people can have requests on them.
+     */
+    public boolean canBeDeletedBy(User student) {
+        return getReportType().equals("LOST") && reporter.equals(student);
+    }
+
     public boolean areDetailsHidden() {
         return HIDDEN.equals(description);
     }

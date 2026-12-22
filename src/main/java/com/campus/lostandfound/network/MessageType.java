@@ -16,8 +16,10 @@ public enum MessageType {
     CLAIM_REFUSED,
     APPROVE_CLAIM,
     REJECT_CLAIM,
+    DELETE_ITEM,
     ITEM_ADDED,
     ITEM_UPDATED,
+    ITEM_DELETED,
     NOTIFICATION,
     ERROR
 }

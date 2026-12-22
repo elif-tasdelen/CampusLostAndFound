@@ -12,6 +12,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -24,7 +25,7 @@ import java.util.Locale;
 
 /**
  * Main screen. Students see only which items are lost or found; the admin also sees
- * the details, the requests, the status change and the statistics.
+ * the details, the requests, the status change, the delete button and the statistics.
  */
 public class DashboardController {
     private static final String ALL = "All";
@@ -76,6 +77,8 @@ public class DashboardController {
     private HBox statusBox;
     @FXML
     private ComboBox<ItemStatus> updateStatusCombo;
+    @FXML
+    private Button deleteButton;
     @FXML
     private Button claimButton;
     @FXML
@@ -146,6 +149,7 @@ public class DashboardController {
         setVisible(hiddenLabel, item != null && !showDetails);
         setVisible(statusBox, item != null && admin);
         setVisible(claimButton, item != null);
+        setVisible(deleteButton, item != null && (admin || item.canBeDeletedBy(session.getCurrentUser())));
         requestLabel.setText("");
         if (item == null) {
             detailTitleLabel.setText("Select an item");
@@ -197,6 +201,30 @@ public class DashboardController {
             client.sendStatusUpdate(selected.getId(), updateStatusCombo.getValue());
         } else {
             session.showAlert(Alert.AlertType.ERROR, "Disconnected", "Cannot update status while disconnected.");
+        }
+    }
+
+    /**
+     * The admin can delete every item; a student only their own lost report, for example after finding it.
+     */
+    @FXML
+    protected void onDeleteItem() {
+        Item selected = session.getSelectedItem();
+        NetworkClient client = session.getNetworkClient();
+        if (selected == null) {
+            return;
+        }
+        if (client == null || !client.isConnected()) {
+            session.showAlert(Alert.AlertType.ERROR, "Disconnected", "Cannot delete while disconnected.");
+            return;
+        }
+        Alert question = new Alert(Alert.AlertType.CONFIRMATION,
+                "Delete '" + selected.getName() + "' and all its requests? This cannot be undone.",
+                ButtonType.YES, ButtonType.NO);
+        question.setTitle("Delete Item");
+        question.setHeaderText(null);
+        if (question.showAndWait().orElse(ButtonType.NO) == ButtonType.YES) {
+            client.sendDeleteItem(selected.getId());
         }
     }
 

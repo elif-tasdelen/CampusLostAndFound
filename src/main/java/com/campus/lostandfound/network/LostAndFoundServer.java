@@ -1,6 +1,7 @@
 package com.campus.lostandfound.network;
 
 import com.campus.lostandfound.exception.InvalidItemDataException;
+import com.campus.lostandfound.exception.ItemNotFoundException;
 import com.campus.lostandfound.exception.UnauthorizedActionException;
 import com.campus.lostandfound.model.Item;
 import com.campus.lostandfound.model.OwnershipClaim;
@@ -215,6 +216,17 @@ public class LostAndFoundServer {
                             String.format("Ownership claim on '%s' was rejected.", updated.getName()));
                 }
 
+                case DELETE_ITEM -> {
+                    Item item = repository.findById(msg.getItemId())
+                            .orElseThrow(() -> new ItemNotFoundException(msg.getItemId()));
+                    if (!source.isAdmin() && !item.canBeDeletedBy(source.getUser())) {
+                        throw new UnauthorizedActionException("You can delete only your own lost reports.");
+                    }
+                    repository.delete(item.getId());
+                    broadcast(NetworkMessage.itemDeleted(item.getId(),
+                            String.format("'%s' was deleted.", item.getName())));
+                }
+
                 default -> source.sendMessage(NetworkMessage.error("Unsupported request type: " + msg.getType()));
             }
         } catch (RuntimeException ex) {
@@ -272,6 +284,14 @@ public class LostAndFoundServer {
     private void sendToAdmins(NetworkMessage message) {
         for (ClientHandler client : clients) {
             if (client.isAdmin()) {
+                client.sendMessage(message);
+            }
+        }
+    }
+
+    private void broadcast(NetworkMessage message) {
+        for (ClientHandler client : clients) {
+            if (client.isLoggedIn()) {
                 client.sendMessage(message);
             }
         }

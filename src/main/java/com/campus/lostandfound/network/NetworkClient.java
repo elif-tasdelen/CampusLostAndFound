@@ -55,6 +55,7 @@ public class NetworkClient {
     private Consumer<List<Item>> onAllItemsReceived;
     private Consumer<Item> onItemAdded;
     private Consumer<Item> onItemUpdated;
+    private Consumer<String> onItemDeleted;
     private Consumer<String> onNotification;
     private Consumer<String> onError;
     private Runnable onDisconnected;
@@ -102,6 +103,13 @@ public class NetworkClient {
 
     public void setOnItemUpdated(Consumer<Item> callback) {
         this.onItemUpdated = callback;
+    }
+
+    /**
+     * Receives the id of the deleted item.
+     */
+    public void setOnItemDeleted(Consumer<String> callback) {
+        this.onItemDeleted = callback;
     }
 
     public void setOnNotification(Consumer<String> callback) {
@@ -206,6 +214,14 @@ public class NetworkClient {
                     notificationQueue.offer(msg.getMessage());
                 }
             }
+            case ITEM_DELETED -> {
+                if (onItemDeleted != null) {
+                    uiExecutor.execute(() -> onItemDeleted.accept(msg.getItemId()));
+                }
+                if (msg.getMessage() != null) {
+                    notificationQueue.offer(msg.getMessage());
+                }
+            }
             case NOTIFICATION -> {
                 if (msg.getMessage() != null) {
                     notificationQueue.offer(msg.getMessage());
@@ -256,6 +272,10 @@ public class NetworkClient {
 
     public void sendApproveClaim(String itemId, String claimId) {
         sendAsync(NetworkMessage.approveClaim(clientName, itemId, claimId));
+    }
+
+    public void sendDeleteItem(String itemId) {
+        sendAsync(NetworkMessage.deleteItem(clientName, itemId));
     }
 
     public void sendRejectClaim(String itemId, String claimId) {

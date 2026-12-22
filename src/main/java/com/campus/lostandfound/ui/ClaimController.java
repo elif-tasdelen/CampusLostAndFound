@@ -73,6 +73,10 @@ public class ClaimController {
     private void refreshView() {
         Item item = session.getSelectedItem();
         if (item == null) {
+            itemTitleLabel.setText("This item was deleted");
+            itemMetaLabel.setText("Go back to the list.");
+            adminBox.setDisable(true);
+            requestBox.setDisable(true);
             return;
         }
         itemTitleLabel.setText(item.getName());

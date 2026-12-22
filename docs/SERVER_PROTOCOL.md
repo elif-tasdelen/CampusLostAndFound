@@ -23,6 +23,7 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 | `APPROVE_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Herkese `ITEM_UPDATED`, eşya `RETURNED` olur |
 | `REJECT_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Adminlere ve isteğin sahibine `ITEM_UPDATED`, eşyanın durumu değişmez |
 | `UPDATE_STATUS` | `itemId`, `status` | Yalnızca admin | Herkese `ITEM_UPDATED` |
+| `DELETE_ITEM` | `itemId` | Admin her ilanı, öğrenci yalnızca kendi kayıp ilanını (`item.canBeDeletedBy(user)`) | Herkese `ITEM_DELETED`, ilan ve istekleri kalıcı olarak silinir |
 
 `LOGIN` ve `SUBMIT_CLAIM` dışındaki bir istek kabul edilmezse yalnızca gönderene `ERROR` gelir, nedeni `message` alanındadır.
 
@@ -43,6 +44,7 @@ Server isteği şu durumlarda kaydetmez ve `CLAIM_REFUSED` gönderir:
 | `LOGIN_FAILED` | `message` | Giriş reddedildi, nedeni kullanıcıya gösterilebilir |
 | `ALL_ITEMS_RESPONSE` | `items` | Tüm ilanlar |
 | `ITEM_ADDED`, `ITEM_UPDATED` | `item`, `message` | Yeni veya değişen ilan ve bildirim metni |
+| `ITEM_DELETED` | `itemId`, `message` | İlan silindi, listeden çıkarılmalı |
 | `NOTIFICATION` | `message` | Bilgi mesajı. Olası eşleşme uyarıları yalnızca adminlere gider |
 | `CLAIM_ACCEPTED` | `itemId` | Sahiplik isteği kaydedildi, admin onayı bekliyor |
 | `CLAIM_REFUSED` | `itemId`, `message` | Sahiplik isteği kaydedilmedi, nedeni kullanıcıya gösterilebilir |
@@ -70,6 +72,7 @@ client.setOnLoginFailed(reason -> {
 client.setOnAllItemsReceived(session::replaceAllItems);
 client.setOnItemAdded(session::upsertItem);
 client.setOnItemUpdated(session::upsertItem);
+client.setOnItemDeleted(session::removeItem);
 client.setOnNotification(session::addNotification);
 client.setOnError(text -> session.addNotification("ERROR: " + text));
 
@@ -91,6 +94,7 @@ client.login(studentId, password, adminLogin);
 | `sendApproveClaim(itemId, claimId)` | İsteği onaylar (admin) |
 | `sendRejectClaim(itemId, claimId)` | İsteği reddeder (admin) |
 | `sendStatusUpdate(itemId, status)` | Durumu değiştirir (admin) |
+| `sendDeleteItem(itemId)` | İlanı siler (admin veya kayıp ilanın sahibi) |
 | `disconnect()` | Çıkış |
 
 ## Demo hesapları

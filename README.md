@@ -14,7 +14,7 @@ Maven + JDK 21 + JavaFX 21 client-server application implementing the **Campus L
 ### 2. Graphical User Interface (`ui/` & `resources/.../*.fxml`)
 Multiple JavaFX screens with CSS styling (`styles.css`):
 1. `login-view.fxml` (`LoginController`) — Student login and admin login tabs; the server checks the password
-2. `dashboard-view.fxml` (`DashboardController`) — Item list with search and status filter. Students see only what is lost or found; the admin also sees the details, the waiting requests and the status change
+2. `dashboard-view.fxml` (`DashboardController`) — Item list with search and status filter. Students see only what is lost or found; the admin also sees the details, the waiting requests, the status change and the delete button
 3. `report-item-view.fxml` (`ReportItemController`) — Report `LostItem` or register `FoundItem` with dynamic polymorphic fields
 4. `claim-view.fxml` (`ClaimController`) — Students describe the item in a request; the admin compares it with the item and approves (item becomes `RETURNED`) or rejects it
 5. `analytics-view.fxml` (`AnalyticsController`) — Data visualization (`PieChart` by status, `BarChart` by category)
@@ -22,7 +22,7 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
 ### 3. Networking (`network/`)
 - TCP Client-Server architecture (`LostAndFoundServer`, `ClientHandler`, `NetworkClient`, `NetworkMessage`, `MessageType`)
 - Broadcasts new reports and status changes in real time to all logged-in clients
-- The server checks the login and the user's role. Only an admin can approve or reject claims and change an item's status
+- The server checks the login and the user's role. Only an admin can approve or reject claims, change an item's status and delete any item. Students can delete only their own lost reports
 - Proof and contact notes of a claim are sent only to admins and to the person who made the claim
 - Item details (description, location, reporter) are removed on the server before an item is sent to other students, so they cannot be used for a fake claim
 - Message types and `NetworkClient` usage (in Turkish): [docs/SERVER_PROTOCOL.md](docs/SERVER_PROTOCOL.md)

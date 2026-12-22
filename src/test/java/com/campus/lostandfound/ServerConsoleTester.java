@@ -32,7 +32,7 @@ public class ServerConsoleTester {
             port = Integer.parseInt(args[0]);
         }
         while (true) {
-            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 0 Çıkış");
+            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 8 Sil | 0 Çıkış");
             String choice = ask("Seçim");
             if (choice.equals("0")) {
                 break;
@@ -74,6 +74,7 @@ public class ServerConsoleTester {
             case "6" -> client.sendRejectClaim(askItem().getId(), ask("İstek kodu"));
             case "7" -> client.sendStatusUpdate(askItem().getId(),
                     ItemStatus.valueOf(ask("Yeni durum (LOST, FOUND, RETURNED)").toUpperCase(java.util.Locale.ROOT)));
+            case "8" -> client.sendDeleteItem(askItem().getId());
             default -> System.out.println("Menüden bir sayı seçin.");
         }
     }
@@ -103,6 +104,7 @@ public class ServerConsoleTester {
         });
         client.setOnItemAdded(ServerConsoleTester::updateItem);
         client.setOnItemUpdated(ServerConsoleTester::updateItem);
+        client.setOnItemDeleted(id -> ITEMS.removeIf(item -> item.getId().equals(id)));
         client.setOnNotification(text -> System.out.println("BİLDİRİM: " + text));
         client.setOnError(text -> System.out.println("HATA: " + text));
         client.setOnDisconnected(() -> System.out.println("Bağlantı kapandı."));

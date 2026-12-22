@@ -29,5 +29,10 @@ public interface ItemRepository {
 
     Item rejectClaim(String itemId, String claimId);
 
+    /**
+     * Deletes the item together with its claims and returns the deleted item.
+     */
+    Item delete(String itemId);
+
     void persist();
 }

@@ -131,6 +131,20 @@ public class NetworkMessage implements Serializable {
         return msg;
     }
 
+    public static NetworkMessage deleteItem(String senderName, String itemId) {
+        NetworkMessage msg = new NetworkMessage(MessageType.DELETE_ITEM);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        return msg;
+    }
+
+    public static NetworkMessage itemDeleted(String itemId, String info) {
+        NetworkMessage msg = new NetworkMessage(MessageType.ITEM_DELETED);
+        msg.setItemId(itemId);
+        msg.setMessage(info);
+        return msg;
+    }
+
     public static NetworkMessage itemBroadcast(MessageType type, Item item, String info) {
         NetworkMessage msg = new NetworkMessage(type);
         msg.setItem(item);

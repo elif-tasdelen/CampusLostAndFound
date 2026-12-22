@@ -71,9 +71,12 @@
                        text="The details are hidden. If this found item is yours, describe it in your request and the admin will compare."/>
 
                 <Region VBox.vgrow="ALWAYS"/>
-                <HBox fx:id="statusBox" spacing="8" alignment="CENTER_LEFT">
-                    <ComboBox fx:id="updateStatusCombo" prefWidth="130"/>
-                    <Button text="Change Status" styleClass="secondary-button" onAction="#onUpdateStatus"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <HBox fx:id="statusBox" spacing="8" alignment="CENTER_LEFT">
+                        <ComboBox fx:id="updateStatusCombo" prefWidth="105"/>
+                        <Button text="Change Status" styleClass="secondary-button" onAction="#onUpdateStatus"/>
+                    </HBox>
+                    <Button fx:id="deleteButton" text="Delete" styleClass="danger-button" onAction="#onDeleteItem"/>
                 </HBox>
                 <Label fx:id="requestLabel" style="-fx-font-weight: bold;"/>
                 <Button fx:id="claimButton" text="This Is Mine" styleClass="primary-button" maxWidth="Infinity"
