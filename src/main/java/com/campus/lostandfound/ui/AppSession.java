@@ -2,7 +2,6 @@ package com.campus.lostandfound.ui;
 
 import com.campus.lostandfound.model.Item;
 import com.campus.lostandfound.model.User;
-import com.campus.lostandfound.network.LostAndFoundServer;
 import com.campus.lostandfound.network.NetworkClient;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -27,7 +26,6 @@ public class AppSession {
     private Stage primaryStage;
     private User currentUser;
     private NetworkClient networkClient;
-    private LostAndFoundServer embeddedServer;
 
     private final ObservableList<Item> items = FXCollections.observableArrayList();
     private final ObservableList<String> notifications = FXCollections.observableArrayList();
@@ -63,14 +61,6 @@ public class AppSession {
 
     public void setNetworkClient(NetworkClient networkClient) {
         this.networkClient = networkClient;
-    }
-
-    public LostAndFoundServer getEmbeddedServer() {
-        return embeddedServer;
-    }
-
-    public void setEmbeddedServer(LostAndFoundServer embeddedServer) {
-        this.embeddedServer = embeddedServer;
     }
 
     public ObservableList<Item> getItems() {
@@ -171,10 +161,6 @@ public class AppSession {
         if (networkClient != null) {
             networkClient.disconnect();
             networkClient = null;
-        }
-        if (embeddedServer != null) {
-            embeddedServer.stop();
-            embeddedServer = null;
         }
     }
 }

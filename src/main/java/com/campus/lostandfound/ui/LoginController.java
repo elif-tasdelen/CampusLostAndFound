@@ -2,17 +2,14 @@ package com.campus.lostandfound.ui;
 
 import com.campus.lostandfound.exception.InvalidItemDataException;
 import com.campus.lostandfound.model.User;
-import com.campus.lostandfound.network.LostAndFoundServer;
 import com.campus.lostandfound.network.NetworkClient;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Controller for the campus user sign-in and server connection screen.
@@ -31,8 +28,6 @@ public class LoginController {
     private TextField hostField;
     @FXML
     private TextField portField;
-    @FXML
-    private CheckBox autoStartServerCheck;
     @FXML
     private Label errorLabel;
     @FXML
@@ -79,13 +74,12 @@ public class LoginController {
             );
             String host = hostField.getText() == null ? "localhost" : hostField.getText().trim();
             int port = Integer.parseInt(portField.getText().trim());
-            boolean autoStart = autoStartServerCheck.isSelected();
 
             connectButton.setDisable(true);
             connectButton.setText("Connecting...");
 
             // Perform socket connection in a background thread so UI stays responsive
-            Thread connectThread = new Thread(() -> connectInBackground(user, host, port, autoStart), "Login-Connector");
+            Thread connectThread = new Thread(() -> connectInBackground(user, host, port), "Login-Connector");
             connectThread.setDaemon(true);
             connectThread.start();
 
@@ -96,37 +90,20 @@ public class LoginController {
         }
     }
 
-    private void connectInBackground(User user, String host, int port, boolean autoStart) {
+    private void connectInBackground(User user, String host, int port) {
         AppSession session = AppSession.getInstance();
         session.setCurrentUser(user);
 
         NetworkClient client = createConfiguredClient(host, port, user.getFullName());
         try {
             client.connect();
-        } catch (IOException firstFailure) {
-            if (autoStart && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host))) {
-                try {
-                    LostAndFoundServer server = new LostAndFoundServer(port, Path.of("data", "campus_items.dat"));
-                    server.start();
-                    session.setEmbeddedServer(server);
-                    client = createConfiguredClient(host, port, user.getFullName());
-                    client.connect();
-                } catch (IOException secondFailure) {
-                    Platform.runLater(() -> {
-                        connectButton.setDisable(false);
-                        connectButton.setText("Connect & Enter System");
-                        errorLabel.setText("Connection failed: " + secondFailure.getMessage());
-                    });
-                    return;
-                }
-            } else {
-                Platform.runLater(() -> {
-                    connectButton.setDisable(false);
-                    connectButton.setText("Connect & Enter System");
-                    errorLabel.setText("Could not connect to " + host + ":" + port + " (" + firstFailure.getMessage() + ")");
-                });
-                return;
-            }
+        } catch (IOException e) {
+            Platform.runLater(() -> {
+                connectButton.setDisable(false);
+                connectButton.setText("Connect & Enter System");
+                errorLabel.setText("Server is not running at " + host + ":" + port + ". Start ServerMain first.");
+            });
+            return;
         }
 
         session.setNetworkClient(client);
