@@ -4,7 +4,6 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
@@ -18,51 +17,45 @@
 
     <top>
         <HBox styleClass="header-bar" alignment="CENTER_LEFT" spacing="12">
-            <Label text="Item Details &amp; Ownership Claims" styleClass="header-title"/>
+            <VBox spacing="2">
+                <Label fx:id="itemTitleLabel" styleClass="header-title"/>
+                <Label fx:id="itemMetaLabel" styleClass="header-subtitle"/>
+            </VBox>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="Back to Dashboard" styleClass="secondary-button" onAction="#onBack"/>
+            <Button text="Back" styleClass="secondary-button" onAction="#onBack"/>
         </HBox>
     </top>
 
     <center>
-        <HBox spacing="16">
+        <VBox>
             <padding>
                 <Insets top="18" right="22" bottom="18" left="22"/>
             </padding>
 
-            <!-- Left: Item Summary + Existing Claims -->
-            <VBox styleClass="card" spacing="10" HBox.hgrow="ALWAYS">
-                <Label fx:id="itemTitleLabel" text="Item" styleClass="section-title"/>
-                <Label fx:id="itemMetaLabel" text="-" wrapText="true" style="-fx-text-fill: #475569;"/>
-                <Label fx:id="itemLocationLabel" text="-" wrapText="true"/>
-                <Label fx:id="itemSpecificLabel" text="-" wrapText="true"/>
-                <Separator/>
-                <Label text="Submitted Ownership Claims" styleClass="section-title"/>
-                <ListView fx:id="claimsListView" VBox.vgrow="ALWAYS"/>
-                <Label fx:id="selectedClaimDetailLabel" text="Select a claim above to inspect proof details."
-                       wrapText="true" style="-fx-text-fill: #334155;"/>
-                <Button fx:id="approveClaimButton" text="Approve Selected Claim &amp; Mark Returned"
-                        styleClass="primary-button" maxWidth="Infinity" onAction="#onApproveClaim"/>
+            <!-- Admin: compare the item with the request -->
+            <VBox fx:id="adminBox" styleClass="card" spacing="10" VBox.vgrow="ALWAYS">
+                <Label text="Item" styleClass="section-title"/>
+                <Label fx:id="itemDetailsLabel" wrapText="true" minHeight="-Infinity"/>
+                <Label text="Requests" styleClass="section-title"/>
+                <ListView fx:id="claimsListView" prefHeight="110" VBox.vgrow="ALWAYS"/>
+                <Label fx:id="selectedClaimDetailLabel" wrapText="true" minHeight="-Infinity"/>
+                <HBox spacing="10">
+                    <Button fx:id="approveClaimButton" text="Approve" styleClass="success-button" onAction="#onApproveClaim"/>
+                    <Button fx:id="rejectClaimButton" text="Reject" styleClass="danger-button" onAction="#onRejectClaim"/>
+                </HBox>
             </VBox>
 
-            <!-- Right: Submit New Ownership Claim -->
-            <VBox styleClass="card" spacing="12" prefWidth="360">
-                <Label text="Submit Ownership Claim" styleClass="section-title"/>
-                <Label text="Provide unique identifying details (serial number, lock screen, stickers, contents) to prove ownership."
-                       wrapText="true" style="-fx-text-fill: #475569;"/>
-
-                <Label text="Proof of Ownership *:"/>
-                <TextArea fx:id="proofArea" promptText="Describe unique details only the owner knows..."
-                          prefRowCount="5" wrapText="true"/>
-
-                <Label text="Contact / Pickup Note:"/>
-                <TextField fx:id="contactNoteField" promptText="e.g., Available after 14:00 at Library"/>
-
-                <Label fx:id="claimErrorLabel" text="" wrapText="true" style="-fx-text-fill: #dc2626; -fx-font-weight: bold;"/>
-
-                <Button fx:id="submitClaimButton" text="Submit Ownership Claim"
-                        styleClass="success-button" maxWidth="Infinity" onAction="#onSubmitClaim"/>
+            <!-- Student: write a request -->
+            <VBox fx:id="requestBox" styleClass="card" spacing="12">
+                <Label text="Describe the item so the admin can check that it is yours: color, brand, marks, contents, where you lost it."
+                       wrapText="true"/>
+                <TextArea fx:id="proofArea" promptText="Details only the owner knows" prefRowCount="6" wrapText="true"/>
+                <Label text="Contact note (optional)"/>
+                <TextField fx:id="contactNoteField" promptText="e.g., Available after 14:00 at the library"/>
+                <Label fx:id="claimErrorLabel" wrapText="true" styleClass="login-error"/>
+                <Button fx:id="submitClaimButton" text="Send Request" styleClass="primary-button" maxWidth="Infinity"
+                        onAction="#onSubmitClaim"/>
             </VBox>
-        </HBox>
+        </VBox>
     </center>
 </BorderPane>

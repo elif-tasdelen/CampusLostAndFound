@@ -23,9 +23,9 @@
 
     <top>
         <HBox styleClass="header-bar" alignment="CENTER_LEFT" spacing="12">
-            <Label text="Report Lost or Register Found Item" styleClass="header-title"/>
+            <Label text="Report Item" styleClass="header-title"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="Back to Dashboard" styleClass="secondary-button" onAction="#onBack"/>
+            <Button text="Back" styleClass="secondary-button" onAction="#onBack"/>
         </HBox>
     </top>
 
@@ -36,18 +36,18 @@
             </padding>
 
             <VBox styleClass="card" spacing="12">
-                <Label text="1. Report Type (Polymorphic Item Subclass)" styleClass="section-title"/>
+                <Label text="1. Report Type" styleClass="section-title"/>
                 <HBox spacing="24">
                     <fx:define>
                         <ToggleGroup fx:id="reportTypeGroup"/>
                     </fx:define>
-                    <RadioButton fx:id="lostRadio" text="Report Lost Item (LostItem)" toggleGroup="$reportTypeGroup" selected="true"/>
-                    <RadioButton fx:id="foundRadio" text="Register Found Item (FoundItem)" toggleGroup="$reportTypeGroup"/>
+                    <RadioButton fx:id="lostRadio" text="I lost an item" toggleGroup="$reportTypeGroup" selected="true"/>
+                    <RadioButton fx:id="foundRadio" text="I found an item" toggleGroup="$reportTypeGroup"/>
                 </HBox>
 
                 <Separator/>
 
-                <Label text="2. Common Item Information" styleClass="section-title"/>
+                <Label text="2. Item Information" styleClass="section-title"/>
                 <GridPane hgap="12" vgap="10">
                     <columnConstraints>
                         <ColumnConstraints minWidth="165" prefWidth="175"/>
@@ -55,7 +55,7 @@
                     </columnConstraints>
 
                     <Label text="Item Name *:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                    <TextField fx:id="nameField" promptText="e.g., Silver AirPods Pro Case" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                    <TextField fx:id="nameField" promptText="General name only, e.g., Headphones" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
                     <Label text="Category *:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
                     <ComboBox fx:id="categoryCombo" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
@@ -64,7 +64,7 @@
                     <TextField fx:id="locationField" promptText="e.g., Engineering Building B204 / Main Library" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
                     <Label text="Description *:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                    <TextArea fx:id="descriptionArea" promptText="Color, brand, distinguishing marks, contents..."
+                    <TextArea fx:id="descriptionArea" promptText="Color, brand, marks, contents... Only the admin sees this."
                               prefRowCount="3" wrapText="true" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                 </GridPane>
 
@@ -101,8 +101,7 @@
                 <Label fx:id="errorLabel" text="" wrapText="true" style="-fx-text-fill: #dc2626; -fx-font-weight: bold;"/>
 
                 <HBox alignment="CENTER_RIGHT" spacing="10">
-                    <Button text="Cancel" styleClass="secondary-button" onAction="#onBack"/>
-                    <Button text="Submit Report to Network" styleClass="primary-button" onAction="#onSubmit"/>
+                    <Button text="Submit Report" styleClass="primary-button" onAction="#onSubmit"/>
                 </HBox>
             </VBox>
         </VBox>

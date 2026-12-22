@@ -14,7 +14,7 @@ public class MainApp extends Application {
         AppSession session = AppSession.getInstance();
         session.setPrimaryStage(stage);
         stage.setOnCloseRequest(event -> session.shutdown());
-        session.navigateTo("login-view.fxml", "Campus Lost & Found — Sign In", 640, 560);
+        session.navigateTo("login-view.fxml", "Başkent Üniversitesi Lost & Found — Login", 640, 560);
     }
 
     public static void main(String[] args) {

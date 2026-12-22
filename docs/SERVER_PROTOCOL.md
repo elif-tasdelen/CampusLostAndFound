@@ -10,6 +10,7 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 - İlanı veren ve isteği gönderen kişiyi server, giriş yapan kullanıcıdan alır. Client'ın gönderdiği isim dikkate alınmaz.
 - Yetkiyi server kontrol eder. Butonu gizlemek yalnızca görünüm içindir.
 - Öğrenci, `item.getClaims()` içinde **yalnızca kendi isteklerini** görür. Admin hepsini görür.
+- Öğrenciye ilanın yalnızca adı, türü, kategorisi, durumu ve tarihi gelir. Açıklama, konum, bildiren kişi ve saklama yeri gizlidir (`item.areDetailsHidden()`), böylece bunlara bakarak sahte istek yazılamaz. İlanı veren ve isteği onaylanan kişi ayrıntıları görür.
 
 ## Client'tan server'a
 
@@ -42,13 +43,13 @@ Server isteği şu durumlarda kaydetmez ve `CLAIM_REFUSED` gönderir:
 | `LOGIN_FAILED` | `message` | Giriş reddedildi, nedeni kullanıcıya gösterilebilir |
 | `ALL_ITEMS_RESPONSE` | `items` | Tüm ilanlar |
 | `ITEM_ADDED`, `ITEM_UPDATED` | `item`, `message` | Yeni veya değişen ilan ve bildirim metni |
-| `NOTIFICATION` | `message` | Bilgi mesajı, olası eşleşme gibi |
+| `NOTIFICATION` | `message` | Bilgi mesajı. Olası eşleşme uyarıları yalnızca adminlere gider |
 | `CLAIM_ACCEPTED` | `itemId` | Sahiplik isteği kaydedildi, admin onayı bekliyor |
 | `CLAIM_REFUSED` | `itemId`, `message` | Sahiplik isteği kaydedilmedi, nedeni kullanıcıya gösterilebilir |
 | `ERROR` | `message` | İstek yapılamadı |
 
 `LOGIN_FAILED` nedenleri:
-- `Student ID or password is incorrect.`
+- `Student ID or password is incorrect.` (admin girişinde `User name or password is incorrect.`)
 - `This account is not an admin account.` (öğrenci, admin girişi seçmiş)
 - `Please use the admin login for this account.` (admin, admin girişini seçmemiş)
 
@@ -96,14 +97,14 @@ client.login(studentId, password, adminLogin);
 
 Hesaplar ilk açılışta `data/users.dat` dosyasında oluşturulur. Bu dosya commit edilmez.
 
-| Öğrenci no | Şifre | Ad | Rol |
+| Öğrenci no / kullanıcı adı | Şifre | Ad | Rol |
 |---|---|---|---|
-| 22010401 | ayse123 | Ayşe Yılmaz | Öğrenci |
-| 22010455 | mehmet123 | Mehmet Demir | Öğrenci |
-| 22010512 | zeynep123 | Zeynep Kaya | Öğrenci |
-| 22010623 | can123 | Can Arslan | Öğrenci |
-| 22010734 | selin123 | Selin Şahin | Öğrenci |
-| SEC-01 | admin123 | Kampüs Güvenlik | Admin |
+| 22010401 | 1234 | Ayşe Yılmaz | Öğrenci |
+| 22010455 | 1234 | Mehmet Demir | Öğrenci |
+| 22010512 | 1234 | Zeynep Kaya | Öğrenci |
+| 22010623 | 1234 | Can Arslan | Öğrenci |
+| 22010734 | 1234 | Selin Şahin | Öğrenci |
+| admin | 1234 | Kampüs Güvenlik | Admin |
 
 ## Bilinen sınır
 

@@ -35,11 +35,6 @@ public class AnalyticsController {
         loadCharts();
     }
 
-    @FXML
-    protected void onRefresh() {
-        loadCharts();
-    }
-
     private void loadCharts() {
         List<Item> allItems = session.getItems();
         long lost = allItems.stream().filter(i -> i.getStatus() == ItemStatus.LOST).count();
@@ -77,8 +72,6 @@ public class AnalyticsController {
 
     @FXML
     protected void onBack() {
-        session.navigateTo("dashboard-view.fxml",
-                "Campus Lost & Found — " + session.getCurrentUser().getFullName(),
-                1120, 720);
+        session.openDashboard();
     }
 }

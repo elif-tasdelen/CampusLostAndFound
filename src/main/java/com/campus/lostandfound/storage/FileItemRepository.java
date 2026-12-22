@@ -235,36 +235,36 @@ public class FileItemRepository implements ItemRepository {
         User security = new User("Kampüs Güvenlik", "SEC-01", "guvenlik@baskent.edu.tr", "Campus Security");
 
         items.add(new LostItem(
-                "MacBook Air M2 Charger",
+                "Laptop Charger",
                 ItemCategory.ELECTRONICS,
-                "White USB-C 35W Apple adapter with a small blue sticker.",
+                "White MacBook Air USB-C 35W adapter with a small blue sticker.",
                 "Central Library - 2nd Floor Study Hall",
                 alice,
                 "Today 11:30",
                 "Coffee treat"
         ));
         items.add(new FoundItem(
-                "Blue Logitech Wireless Mouse",
+                "Mouse",
                 ItemCategory.ELECTRONICS,
-                "Compact wireless mouse left next to projector desk.",
+                "Blue Logitech wireless mouse left next to projector desk.",
                 "Engineering Building - Room B204",
                 mehmet,
                 "Engineering Security Desk",
                 true
         ));
         items.add(new FoundItem(
-                "Student ID Card (Bilkent/Başkent Lanyard)",
+                "Student ID Card",
                 ItemCategory.DOCUMENTS_ID,
-                "Student card inside a red lanyard holder.",
+                "Student card inside a red Başkent lanyard holder.",
                 "Main Cafeteria - Near Exit",
                 security,
                 "Main Gate Security Office",
                 true
         ));
         items.add(new LostItem(
-                "Black North Face Backpack",
+                "Backpack",
                 ItemCategory.BAGS_WALLETS,
-                "Contains CSE343 notebook and silver thermos.",
+                "Black North Face backpack with CSE343 notebook and silver thermos.",
                 "Sports Hall Entrance",
                 mehmet,
                 "Yesterday 16:45",

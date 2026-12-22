@@ -1,130 +1,144 @@
 package com.campus.lostandfound.ui;
 
-import com.campus.lostandfound.exception.InvalidItemDataException;
 import com.campus.lostandfound.model.User;
+import com.campus.lostandfound.model.UserRole;
+import com.campus.lostandfound.network.LostAndFoundServer;
 import com.campus.lostandfound.network.NetworkClient;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 
 /**
- * Controller for the campus user sign-in and server connection screen.
+ * Login screen with one tab for students and one for the admin.
+ * The server checks the password; this class only sends it and shows the answer.
  */
 public class LoginController {
+    private static final String MAIL_SUFFIX = "@mail.baskent.edu.tr";
+    // Optional file, only needed when the server runs on another computer.
+    private static final Path SETTINGS_FILE = Path.of("client.properties");
 
     @FXML
-    private TextField fullNameField;
+    private TabPane loginTabs;
     @FXML
     private TextField studentIdField;
     @FXML
-    private TextField emailField;
+    private TextField studentPasswordField;
     @FXML
-    private TextField departmentField;
+    private Button studentLoginButton;
     @FXML
-    private TextField hostField;
+    private TextField adminNameField;
     @FXML
-    private TextField portField;
+    private TextField adminPasswordField;
+    @FXML
+    private Button adminLoginButton;
     @FXML
     private Label errorLabel;
-    @FXML
-    private Button connectButton;
 
     @FXML
     public void initialize() {
-        onFillStudentOne();
+        loginTabs.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> errorLabel.setText(""));
     }
 
     @FXML
-    protected void onFillStudentOne() {
-        fullNameField.setText("Ayşe Yılmaz");
-        studentIdField.setText("22010401");
-        emailField.setText("ayse.yilmaz@baskent.edu.tr");
-        departmentField.setText("Computer Engineering");
-    }
-
-    @FXML
-    protected void onFillStudentTwo() {
-        fullNameField.setText("Mehmet Demir");
-        studentIdField.setText("22010455");
-        emailField.setText("mehmet.demir@baskent.edu.tr");
-        departmentField.setText("Electrical Engineering");
-    }
-
-    @FXML
-    protected void onFillSecurity() {
-        fullNameField.setText("Kampüs Güvenlik");
-        studentIdField.setText("SEC-01");
-        emailField.setText("guvenlik@baskent.edu.tr");
-        departmentField.setText("Campus Security");
-    }
-
-    @FXML
-    protected void onConnectClick() {
-        errorLabel.setText("");
-        try {
-            User user = new User(
-                    fullNameField.getText(),
-                    studentIdField.getText(),
-                    emailField.getText(),
-                    departmentField.getText()
-            );
-            String host = hostField.getText() == null ? "localhost" : hostField.getText().trim();
-            int port = Integer.parseInt(portField.getText().trim());
-
-            connectButton.setDisable(true);
-            connectButton.setText("Connecting...");
-
-            // Perform socket connection in a background thread so UI stays responsive
-            Thread connectThread = new Thread(() -> connectInBackground(user, host, port), "Login-Connector");
-            connectThread.setDaemon(true);
-            connectThread.start();
-
-        } catch (InvalidItemDataException ex) {
-            errorLabel.setText(ex.getMessage());
-        } catch (NumberFormatException ex) {
-            errorLabel.setText("Server port must be a valid number (e.g., 5555).");
+    protected void onStudentLogin() {
+        String studentId = studentIdField.getText().trim();
+        if (studentId.endsWith(MAIL_SUFFIX)) {
+            studentId = studentId.substring(0, studentId.length() - MAIL_SUFFIX.length());
         }
+        startLogin(studentId, studentPasswordField.getText(), false);
     }
 
-    private void connectInBackground(User user, String host, int port) {
-        AppSession session = AppSession.getInstance();
-        session.setCurrentUser(user);
+    @FXML
+    protected void onAdminLogin() {
+        startLogin(adminNameField.getText().trim(), adminPasswordField.getText(), true);
+    }
 
-        NetworkClient client = createConfiguredClient(host, port, user.getFullName());
-        try {
-            client.connect();
-        } catch (IOException e) {
-            Platform.runLater(() -> {
-                connectButton.setDisable(false);
-                connectButton.setText("Connect & Enter System");
-                errorLabel.setText("Server is not running at " + host + ":" + port + ". Start ServerMain first.");
-            });
+    private void startLogin(String userId, String password, boolean adminLogin) {
+        if (userId.isEmpty() || password.isEmpty()) {
+            errorLabel.setText(adminLogin ? "Enter your user name and password." : "Enter your student ID and password.");
             return;
         }
+        errorLabel.setText("");
+        setWaiting(true);
 
-        session.setNetworkClient(client);
-        Platform.runLater(() -> session.navigateTo(
-                "dashboard-view.fxml",
-                "Campus Lost & Found — " + user.getFullName(),
-                1120,
-                720
-        ));
+        // Connecting can take a while, so it must not run on the JavaFX thread.
+        Thread loginThread = new Thread(() -> connectAndLogin(userId, password, adminLogin), "Login-Connector");
+        loginThread.setDaemon(true);
+        loginThread.start();
+    }
+
+    private void connectAndLogin(String userId, String password, boolean adminLogin) {
+        try {
+            Properties settings = loadSettings();
+            String host = settings.getProperty("host", "localhost").trim();
+            int port = Integer.parseInt(settings.getProperty("port", "" + LostAndFoundServer.DEFAULT_PORT).trim());
+
+            NetworkClient client = createConfiguredClient(host, port, userId);
+            client.connect();
+            client.login(userId, password, adminLogin);
+        } catch (NumberFormatException e) {
+            Platform.runLater(() -> showError("The port in client.properties must be a number."));
+        } catch (IOException e) {
+            Platform.runLater(() -> showError("Server is not running. Start ServerMain first."));
+        }
+    }
+
+    private Properties loadSettings() throws IOException {
+        Properties settings = new Properties();
+        if (Files.exists(SETTINGS_FILE)) {
+            try (InputStream in = Files.newInputStream(SETTINGS_FILE)) {
+                settings.load(in);
+            }
+        }
+        return settings;
     }
 
     private NetworkClient createConfiguredClient(String host, int port, String clientName) {
         AppSession session = AppSession.getInstance();
         NetworkClient client = new NetworkClient(host, port, clientName);
 
+        client.setOnLoginSuccess((user, role) -> openDashboard(client, user, role));
+        client.setOnLoginFailed(reason -> {
+            client.setOnDisconnected(() -> { });
+            client.disconnect();
+            showError(reason);
+        });
+        client.setOnDisconnected(() -> showError("Connection to the server was lost. Try again."));
         client.setOnAllItemsReceived(session::replaceAllItems);
         client.setOnItemAdded(session::upsertItem);
         client.setOnItemUpdated(session::upsertItem);
         client.setOnNotification(session::addNotification);
         client.setOnError(err -> session.addNotification("ERROR: " + err));
-        client.setOnDisconnected(() -> session.addNotification("Disconnected from server."));
         return client;
+    }
+
+    private void openDashboard(NetworkClient client, User user, UserRole role) {
+        AppSession session = AppSession.getInstance();
+        client.setOnDisconnected(() -> session.addNotification("Disconnected from server."));
+        session.setCurrentUser(user);
+        session.setAdmin(role == UserRole.ADMIN);
+        session.setNetworkClient(client);
+        session.openDashboard();
+    }
+
+    private void showError(String message) {
+        setWaiting(false);
+        errorLabel.setText(message);
+    }
+
+    private void setWaiting(boolean waiting) {
+        for (Button button : new Button[]{studentLoginButton, adminLoginButton}) {
+            button.setDisable(waiting);
+            button.setText(waiting ? "Connecting..." : "Login");
+        }
     }
 }

@@ -24,6 +24,8 @@ public abstract class Item implements Reportable {
     private static final long serialVersionUID = 1L;
     protected static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    private static final String HIDDEN = "Only the admin can see this.";
+
     private final String id;
     private String name;
     private ItemCategory category;
@@ -210,13 +212,31 @@ public abstract class Item implements Reportable {
     }
 
     /**
-     * Returns a copy without the claims (proof and contact note) of other users.
+     * Returns the copy that a student may see. Claims of other people are always removed.
+     * The details are hidden too, so nobody can use them to write a fake claim. Only the reporter
+     * and the person whose claim was approved keep the details.
      */
     public Item copyFor(User viewer) {
         Item copy = copy();
         copy.claims.removeIf(claim -> !claim.getClaimant().equals(viewer));
+        boolean approved = copy.claims.stream().anyMatch(claim -> claim.getStatus() == ClaimStatus.APPROVED);
+        if (!reporter.equals(viewer) && !approved) {
+            copy.description = HIDDEN;
+            copy.location = HIDDEN;
+            copy.reporter = new User("Hidden", "hidden", "hidden@baskent.edu.tr", "");
+            copy.hideSpecificDetails(HIDDEN);
+        }
         return copy;
     }
+
+    public boolean areDetailsHidden() {
+        return HIDDEN.equals(description);
+    }
+
+    /**
+     * Each subclass overwrites its own detail fields with the given text.
+     */
+    protected abstract void hideSpecificDetails(String text);
 
     @Override
     public boolean validateReport() {

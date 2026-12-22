@@ -25,6 +25,7 @@ public class AppSession {
 
     private Stage primaryStage;
     private User currentUser;
+    private boolean admin;
     private NetworkClient networkClient;
 
     private final ObservableList<Item> items = FXCollections.observableArrayList();
@@ -53,6 +54,21 @@ public class AppSession {
 
     public void setCurrentUser(User currentUser) {
         this.currentUser = currentUser;
+    }
+
+    /**
+     * Only decides what the screens show; the server checks the permissions itself.
+     */
+    public boolean isAdmin() {
+        return admin;
+    }
+
+    public void setAdmin(boolean admin) {
+        this.admin = admin;
+    }
+
+    public void openDashboard() {
+        navigateTo("dashboard-view.fxml", "Başkent Üniversitesi Lost & Found — " + currentUser.getFullName(), 1040, 640);
     }
 
     public NetworkClient getNetworkClient() {

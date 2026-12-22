@@ -13,10 +13,10 @@ Maven + JDK 21 + JavaFX 21 client-server application implementing the **Campus L
 
 ### 2. Graphical User Interface (`ui/` & `resources/.../*.fxml`)
 Multiple JavaFX screens with CSS styling (`styles.css`):
-1. `login-view.fxml` (`LoginController`) — User profile login, demo presets, server host/port
-2. `dashboard-view.fxml` (`DashboardController`) — Live item table, search by name/description/location, category & status filters, details panel, status updates, live notification feed
+1. `login-view.fxml` (`LoginController`) — Student login and admin login tabs; the server checks the password
+2. `dashboard-view.fxml` (`DashboardController`) — Item list with search and status filter. Students see only what is lost or found; the admin also sees the details, the waiting requests and the status change
 3. `report-item-view.fxml` (`ReportItemController`) — Report `LostItem` or register `FoundItem` with dynamic polymorphic fields
-4. `claim-view.fxml` (`ClaimController`) — Submit ownership claims with proof and approve claims (automatically marks item `RETURNED`)
+4. `claim-view.fxml` (`ClaimController`) — Students describe the item in a request; the admin compares it with the item and approves (item becomes `RETURNED`) or rejects it
 5. `analytics-view.fxml` (`AnalyticsController`) — Data visualization (`PieChart` by status, `BarChart` by category)
 
 ### 3. Networking (`network/`)
@@ -24,6 +24,7 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
 - Broadcasts new reports and status changes in real time to all logged-in clients
 - The server checks the login and the user's role. Only an admin can approve or reject claims and change an item's status
 - Proof and contact notes of a claim are sent only to admins and to the person who made the claim
+- Item details (description, location, reporter) are removed on the server before an item is sent to other students, so they cannot be used for a fake claim
 - Message types and `NetworkClient` usage (in Turkish): [docs/SERVER_PROTOCOL.md](docs/SERVER_PROTOCOL.md)
 
 ### 4. Multithreading (`network/` & `service/`)
@@ -51,20 +52,25 @@ The server is a separate program and must be running before anyone logs in.
 5. Run `Launcher.java` once for each user and log in with a different demo account in each window.
 6. To stop the server, type `exit` in its console. Closing a client window does not stop the server.
 
-> **Until the new login screen is merged:** the current login screen does not send a password, so the server does not let it in. Use `ServerConsoleTester.java` (in `src/test/java`) in place of `Launcher.java` in steps 4 and 5.
+To connect from another computer, create a file named `client.properties` in the project folder there, with the address of the server computer:
+
+```
+host=192.168.1.20
+port=5555
+```
 
 ### Demo accounts
 
-They are created in `data/users.dat` the first time the server starts.
+They are created in `data/users.dat` the first time the server starts. If `data/users.dat` was created by an older version, stop the server and delete that file to get these accounts.
 
-| Student ID | Password | Name | Role |
+| Student ID / user name | Password | Name | Role |
 |---|---|---|---|
-| 22010401 | ayse123 | Ayşe Yılmaz | Student |
-| 22010455 | mehmet123 | Mehmet Demir | Student |
-| 22010512 | zeynep123 | Zeynep Kaya | Student |
-| 22010623 | can123 | Can Arslan | Student |
-| 22010734 | selin123 | Selin Şahin | Student |
-| SEC-01 | admin123 | Kampüs Güvenlik | Admin (choose admin login) |
+| 22010401 | 1234 | Ayşe Yılmaz | Student |
+| 22010455 | 1234 | Mehmet Demir | Student |
+| 22010512 | 1234 | Zeynep Kaya | Student |
+| 22010623 | 1234 | Can Arslan | Student |
+| 22010734 | 1234 | Selin Şahin | Student |
+| admin | 1234 | Kampüs Güvenlik | Admin (use the **Admin Login** tab) |
 
 ## Contributing
 

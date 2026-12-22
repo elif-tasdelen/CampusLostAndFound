@@ -116,7 +116,8 @@ public class LostAndFoundServer {
         UserAccount account = userRepository.findByStudentId(msg.getStudentId()).orElse(null);
         if (account == null
                 || !passwordHasher.matches(msg.getPassword(), account.getSalt(), account.getPasswordHash())) {
-            client.sendMessage(NetworkMessage.loginFailed("Student ID or password is incorrect."));
+            String idName = msg.isAdminLogin() ? "User name" : "Student ID";
+            client.sendMessage(NetworkMessage.loginFailed(idName + " or password is incorrect."));
         } else if (msg.isAdminLogin() && account.getRole() != UserRole.ADMIN) {
             client.sendMessage(NetworkMessage.loginFailed("This account is not an admin account."));
         } else if (!msg.isAdminLogin() && account.getRole() == UserRole.ADMIN) {
@@ -167,11 +168,9 @@ public class LostAndFoundServer {
                     }
                     newItem.startAsNewReport(source.getUser());
                     repository.save(newItem);
-                    String notice = String.format("New %s report: %s (%s) by %s",
+                    String notice = String.format("New %s report: %s",
                             newItem.getReportType(),
-                            newItem.getName(),
-                            newItem.getLocation(),
-                            newItem.getReporter().getFullName());
+                            newItem.getName());
                     broadcastItem(MessageType.ITEM_ADDED, newItem, notice);
 
                     // Background smart match check between LOST and FOUND reports
@@ -182,7 +181,7 @@ public class LostAndFoundServer {
                                 newItem.getName(), newItem.getReportType(),
                                 match.getName(), match.getReportType(), match.getLocation()
                         );
-                        broadcast(NetworkMessage.notification(matchNotice));
+                        sendToAdmins(NetworkMessage.notification(matchNotice));
                     }
                 }
 
@@ -261,15 +260,18 @@ public class LostAndFoundServer {
     }
 
     /**
-     * Admins see everything; other users get a copy without the claims of other people.
+     * Admins see everything; other users get a copy without the item details and other people's claims.
      */
     private Item visibleTo(ClientHandler client, Item item) {
         return client.isAdmin() ? item : item.copyFor(client.getUser());
     }
 
-    private void broadcast(NetworkMessage message) {
+    /**
+     * Match alerts contain details of both items, so students do not get them.
+     */
+    private void sendToAdmins(NetworkMessage message) {
         for (ClientHandler client : clients) {
-            if (client.isLoggedIn()) {
+            if (client.isAdmin()) {
                 client.sendMessage(message);
             }
         }

@@ -108,9 +108,7 @@ public class ReportItemController {
             }
             client.sendNewItem(item);
             session.setSelectedItem(item);
-            session.navigateTo("dashboard-view.fxml",
-                    "Campus Lost & Found — " + session.getCurrentUser().getFullName(),
-                    1120, 720);
+            session.openDashboard();
 
         } catch (InvalidItemDataException ex) {
             errorLabel.setText(ex.getMessage());
@@ -121,8 +119,6 @@ public class ReportItemController {
 
     @FXML
     protected void onBack() {
-        session.navigateTo("dashboard-view.fxml",
-                "Campus Lost & Found — " + session.getCurrentUser().getFullName(),
-                1120, 720);
+        session.openDashboard();
     }
 }

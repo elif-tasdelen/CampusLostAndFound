@@ -59,12 +59,12 @@ public class FileUserRepository implements UserRepository {
     }
 
     private void createDemoAccounts() {
-        add("Ayşe Yılmaz", "22010401", "ayse.yilmaz@baskent.edu.tr", "Computer Engineering", UserRole.STUDENT, "ayse123");
-        add("Mehmet Demir", "22010455", "mehmet.demir@baskent.edu.tr", "Electrical Engineering", UserRole.STUDENT, "mehmet123");
-        add("Zeynep Kaya", "22010512", "zeynep.kaya@baskent.edu.tr", "Industrial Engineering", UserRole.STUDENT, "zeynep123");
-        add("Can Arslan", "22010623", "can.arslan@baskent.edu.tr", "Mechanical Engineering", UserRole.STUDENT, "can123");
-        add("Selin Şahin", "22010734", "selin.sahin@baskent.edu.tr", "Biomedical Engineering", UserRole.STUDENT, "selin123");
-        add("Kampüs Güvenlik", "SEC-01", "guvenlik@baskent.edu.tr", "Campus Security", UserRole.ADMIN, "admin123");
+        add("Ayşe Yılmaz", "22010401", "22010401@mail.baskent.edu.tr", "Computer Engineering", UserRole.STUDENT, "1234");
+        add("Mehmet Demir", "22010455", "22010455@mail.baskent.edu.tr", "Electrical Engineering", UserRole.STUDENT, "1234");
+        add("Zeynep Kaya", "22010512", "22010512@mail.baskent.edu.tr", "Industrial Engineering", UserRole.STUDENT, "1234");
+        add("Can Arslan", "22010623", "22010623@mail.baskent.edu.tr", "Mechanical Engineering", UserRole.STUDENT, "1234");
+        add("Selin Şahin", "22010734", "22010734@mail.baskent.edu.tr", "Biomedical Engineering", UserRole.STUDENT, "1234");
+        add("Kampüs Güvenlik", "admin", "guvenlik@baskent.edu.tr", "Campus Security", UserRole.ADMIN, "1234");
     }
 
     private void add(String fullName, String studentId, String email, String department, UserRole role, String password) {

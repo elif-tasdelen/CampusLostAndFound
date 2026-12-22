@@ -43,6 +43,12 @@ public class LostItem extends Item {
     }
 
     @Override
+    protected void hideSpecificDetails(String text) {
+        this.lastSeenTime = text;
+        this.rewardNote = text;
+    }
+
+    @Override
     public String getSpecificDetails() {
         return "Last Seen: " + lastSeenTime + " | Reward / Urgency: " + rewardNote;
     }

@@ -100,3 +100,49 @@
     -fx-padding: 8 14 8 14;
     -fx-cursor: hand;
 }
+
+/* Login screen */
+.university-title {
+    -fx-text-fill: #c8102e;
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+}
+
+.university-subtitle {
+    -fx-text-fill: #475569;
+    -fx-font-size: 16px;
+}
+
+.login-tabs {
+    -fx-tab-min-width: 170px;
+    -fx-tab-min-height: 32px;
+}
+
+.login-tabs .tab:selected .tab-label {
+    -fx-text-fill: #c8102e;
+    -fx-font-weight: bold;
+}
+
+.mail-suffix {
+    -fx-text-fill: #475569;
+    -fx-font-weight: bold;
+}
+
+.login-button {
+    -fx-background-color: #c8102e;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-padding: 10 16 10 16;
+    -fx-cursor: hand;
+}
+
+.login-button:hover {
+    -fx-background-color: #a50d26;
+}
+
+.login-error {
+    -fx-text-fill: #dc2626;
+    -fx-font-weight: bold;
+}

@@ -43,6 +43,12 @@ public class FoundItem extends Item {
     }
 
     @Override
+    protected void hideSpecificDetails(String text) {
+        this.storageLocation = text;
+        this.handedToSecurity = false;
+    }
+
+    @Override
     public String getSpecificDetails() {
         return "Stored At: " + storageLocation
                 + " | Security Desk: " + (handedToSecurity ? "Yes" : "No (Held by Finder)");

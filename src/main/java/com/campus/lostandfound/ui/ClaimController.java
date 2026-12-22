@@ -1,6 +1,5 @@
 package com.campus.lostandfound.ui;
 
-import com.campus.lostandfound.exception.InvalidClaimException;
 import com.campus.lostandfound.exception.InvalidItemDataException;
 import com.campus.lostandfound.model.ClaimStatus;
 import com.campus.lostandfound.model.Item;
@@ -14,10 +13,11 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
 
 /**
- * Controller for viewing item ownership claims, submitting a new claim,
- * and approving a claim to mark an item as Returned.
+ * Request screen. A student writes a request here; the admin compares the proof
+ * with the item details and approves or rejects it.
  */
 public class ClaimController {
 
@@ -25,16 +25,24 @@ public class ClaimController {
     private Label itemTitleLabel;
     @FXML
     private Label itemMetaLabel;
+
+    // Admin part
     @FXML
-    private Label itemLocationLabel;
+    private VBox adminBox;
     @FXML
-    private Label itemSpecificLabel;
+    private Label itemDetailsLabel;
     @FXML
     private ListView<OwnershipClaim> claimsListView;
     @FXML
     private Label selectedClaimDetailLabel;
     @FXML
     private Button approveClaimButton;
+    @FXML
+    private Button rejectClaimButton;
+
+    // Student part
+    @FXML
+    private VBox requestBox;
     @FXML
     private TextArea proofArea;
     @FXML
@@ -49,24 +57,14 @@ public class ClaimController {
 
     @FXML
     public void initialize() {
-        refreshView();
+        adminBox.setVisible(session.isAdmin());
+        adminBox.setManaged(session.isAdmin());
+        requestBox.setVisible(!session.isAdmin());
+        requestBox.setManaged(!session.isAdmin());
 
-        claimsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldC, newC) -> {
-            if (newC == null) {
-                selectedClaimDetailLabel.setText("Select a claim above to inspect proof details.");
-                approveClaimButton.setDisable(true);
-            } else {
-                selectedClaimDetailLabel.setText("Claimant: " + newC.getClaimant().getFullName()
-                        + " (" + newC.getClaimant().getEmail() + ")\n"
-                        + "Proof: " + newC.getProofDescription()
-                        + (newC.getContactNote().isEmpty() ? "" : "\nNote: " + newC.getContactNote()));
-                Item current = session.getSelectedItem();
-                boolean canApprove = current != null
-                        && current.getStatus() != ItemStatus.RETURNED
-                        && newC.getStatus() == ClaimStatus.PENDING;
-                approveClaimButton.setDisable(!canApprove);
-            }
-        });
+        claimsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldC, newC) -> showClaim(newC));
+        refreshView();
+        claimsListView.getSelectionModel().selectFirst();
 
         // Listen for real-time item updates pushed by the server
         session.setOnItemsChanged(this::refreshView);
@@ -77,21 +75,49 @@ public class ClaimController {
         if (item == null) {
             return;
         }
-        itemTitleLabel.setText(item.getName() + " [" + item.getId() + "]");
-        itemMetaLabel.setText("Type: " + item.getReportType()
-                + " | Category: " + item.getCategory().getDisplayName()
-                + " | Status: " + item.getStatus().getDisplayName()
-                + " | Reporter: " + item.getReporter().getFullName());
-        itemLocationLabel.setText("Location: " + item.getLocation());
-        itemSpecificLabel.setText(item.getSpecificDetails());
-
-        claimsListView.getItems().setAll(item.getClaims());
-        boolean alreadyReturned = item.getStatus() == ItemStatus.RETURNED;
-        submitClaimButton.setDisable(alreadyReturned || waitingForAnswer);
-        approveClaimButton.setDisable(true);
-        if (alreadyReturned) {
-            claimErrorLabel.setText("This item has already been returned to its owner.");
+        itemTitleLabel.setText(item.getName());
+        itemMetaLabel.setText(item.getCategory().getDisplayName() + "  |  " + item.getStatus().getDisplayName());
+        if (session.isAdmin()) {
+            itemDetailsLabel.setText("Description: " + item.getDescription()
+                    + "\nLocation: " + item.getLocation()
+                    + "\n" + item.getSpecificDetails()
+                    + "\nReported by: " + item.getReporter() + ", " + item.getReporter().getEmail());
+            int selected = claimsListView.getSelectionModel().getSelectedIndex();
+            claimsListView.getItems().setAll(item.getClaims());
+            claimsListView.getSelectionModel().select(selected);
+            showClaim(claimsListView.getSelectionModel().getSelectedItem());
+        } else {
+            boolean pending = item.getClaims().stream().anyMatch(c -> c.getStatus() == ClaimStatus.PENDING);
+            submitClaimButton.setDisable(waitingForAnswer || pending || item.getStatus() != ItemStatus.FOUND);
         }
+    }
+
+    private void showClaim(OwnershipClaim claim) {
+        boolean pending = claim != null && claim.getStatus() == ClaimStatus.PENDING;
+        approveClaimButton.setDisable(!pending);
+        rejectClaimButton.setDisable(!pending);
+        if (claim == null) {
+            selectedClaimDetailLabel.setText("Select a request.");
+            return;
+        }
+        selectedClaimDetailLabel.setText("Student: " + claim.getClaimant() + ", " + claim.getClaimant().getEmail()
+                + "\nProof: " + claim.getProofDescription()
+                + "\nContact: " + (claim.getContactNote().isEmpty() ? "-" : claim.getContactNote())
+                + "\nOwn lost report: " + findLostReport(claim));
+    }
+
+    /**
+     * Helps the admin to spot a fake request: did this student report such an item as lost?
+     */
+    private String findLostReport(OwnershipClaim claim) {
+        for (Item item : session.getItems()) {
+            if (item.getReportType().equals("LOST")
+                    && item.getReporter().equals(claim.getClaimant())
+                    && item.getCategory() == session.getSelectedItem().getCategory()) {
+                return item.getName() + " - " + item.getDescription();
+            }
+        }
+        return "none in this category";
     }
 
     @FXML
@@ -102,9 +128,6 @@ public class ClaimController {
             return;
         }
         try {
-            if (item.getStatus() == ItemStatus.RETURNED) {
-                throw new InvalidClaimException("Cannot claim an item that is already returned.");
-            }
             OwnershipClaim claim = new OwnershipClaim(
                     item.getId(),
                     session.getCurrentUser(),
@@ -120,8 +143,8 @@ public class ClaimController {
                 setWaitingForAnswer(false);
                 proofArea.clear();
                 contactNoteField.clear();
-                session.showAlert(Alert.AlertType.INFORMATION, "Claim Submitted",
-                        "The server saved your claim. An admin will review it.");
+                session.showAlert(Alert.AlertType.INFORMATION, "Request Sent",
+                        "The server saved your request. An admin will review it.");
             });
             client.setOnClaimRefused(reason -> {
                 setWaitingForAnswer(false);
@@ -129,33 +152,34 @@ public class ClaimController {
             });
             setWaitingForAnswer(true);
             client.sendOwnershipClaim(item.getId(), claim);
-        } catch (InvalidItemDataException | InvalidClaimException ex) {
+        } catch (InvalidItemDataException ex) {
             claimErrorLabel.setText(ex.getMessage());
         }
     }
 
     private void setWaitingForAnswer(boolean waiting) {
         waitingForAnswer = waiting;
-        submitClaimButton.setDisable(waiting);
+        refreshView();
     }
 
     @FXML
     protected void onApproveClaim() {
-        Item item = session.getSelectedItem();
         OwnershipClaim selected = claimsListView.getSelectionModel().getSelectedItem();
-        if (item == null || selected == null) {
-            return;
+        if (selected != null) {
+            session.getNetworkClient().sendApproveClaim(selected.getItemId(), selected.getClaimId());
         }
-        NetworkClient client = session.getNetworkClient();
-        if (client != null && client.isConnected()) {
-            client.sendApproveClaim(item.getId(), selected.getClaimId());
+    }
+
+    @FXML
+    protected void onRejectClaim() {
+        OwnershipClaim selected = claimsListView.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            session.getNetworkClient().sendRejectClaim(selected.getItemId(), selected.getClaimId());
         }
     }
 
     @FXML
     protected void onBack() {
-        session.navigateTo("dashboard-view.fxml",
-                "Campus Lost & Found — " + session.getCurrentUser().getFullName(),
-                1120, 720);
+        session.openDashboard();
     }
 }

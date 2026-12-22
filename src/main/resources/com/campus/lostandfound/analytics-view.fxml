@@ -20,8 +20,7 @@
         <HBox styleClass="header-bar" alignment="CENTER_LEFT" spacing="12">
             <Label text="Campus Lost &amp; Found — Data Visualization &amp; Analytics" styleClass="header-title"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="Refresh Charts" styleClass="secondary-button" onAction="#onRefresh"/>
-            <Button text="Back to Dashboard" styleClass="primary-button" onAction="#onBack"/>
+            <Button text="Back" styleClass="primary-button" onAction="#onBack"/>
         </HBox>
     </top>
 
