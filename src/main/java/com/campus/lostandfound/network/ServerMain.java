@@ -17,9 +17,10 @@ public class ServerMain {
             port = Integer.parseInt(args[0]);
         }
         Path dataFile = Path.of("data", "campus_items.dat");
-        LostAndFoundServer server = new LostAndFoundServer(port, dataFile);
+        Path usersFile = Path.of("data", "users.dat");
 
         try {
+            LostAndFoundServer server = new LostAndFoundServer(port, dataFile, usersFile);
             server.start();
             System.out.println("====================================================");
             System.out.println(" Campus Lost & Found Server running on port " + port);

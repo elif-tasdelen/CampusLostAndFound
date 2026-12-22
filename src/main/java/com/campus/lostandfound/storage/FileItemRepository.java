@@ -25,6 +25,7 @@ import java.util.logging.Logger;
 
 /**
  * Thread-safe file-backed repository storing serialized {@link Item} collections on disk.
+ * Callers always get copies made under the lock, never the live objects.
  */
 public class FileItemRepository implements ItemRepository {
     private static final Logger LOGGER = Logger.getLogger(FileItemRepository.class.getName());
@@ -42,7 +43,7 @@ public class FileItemRepository implements ItemRepository {
     public List<Item> findAll() {
         lock.readLock().lock();
         try {
-            return new ArrayList<>(items);
+            return copyAll(items);
         } finally {
             lock.readLock().unlock();
         }
@@ -54,7 +55,8 @@ public class FileItemRepository implements ItemRepository {
         try {
             return items.stream()
                     .filter(item -> item.getId().equalsIgnoreCase(itemId))
-                    .findFirst();
+                    .findFirst()
+                    .map(Item::copy);
         } finally {
             lock.readLock().unlock();
         }
@@ -77,7 +79,7 @@ public class FileItemRepository implements ItemRepository {
                     result.add(item);
                 }
             }
-            return result;
+            return copyAll(result);
         } finally {
             lock.readLock().unlock();
         }
@@ -91,7 +93,7 @@ public class FileItemRepository implements ItemRepository {
         lock.writeLock().lock();
         try {
             items.removeIf(existing -> existing.getId().equals(item.getId()));
-            items.add(0, item);
+            items.add(0, item.copy());
             persistInternal();
         } finally {
             lock.writeLock().unlock();
@@ -105,7 +107,7 @@ public class FileItemRepository implements ItemRepository {
             Item item = findByIdInternal(itemId);
             item.setStatus(newStatus);
             persistInternal();
-            return item;
+            return item.copy();
         } finally {
             lock.writeLock().unlock();
         }
@@ -118,7 +120,7 @@ public class FileItemRepository implements ItemRepository {
             Item item = findByIdInternal(itemId);
             item.addClaim(claim);
             persistInternal();
-            return item;
+            return item.copy();
         } finally {
             lock.writeLock().unlock();
         }
@@ -131,7 +133,20 @@ public class FileItemRepository implements ItemRepository {
             Item item = findByIdInternal(itemId);
             item.approveClaim(claimId);
             persistInternal();
-            return item;
+            return item.copy();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item rejectClaim(String itemId, String claimId) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            item.rejectClaim(claimId);
+            persistInternal();
+            return item.copy();
         } finally {
             lock.writeLock().unlock();
         }
@@ -145,6 +160,14 @@ public class FileItemRepository implements ItemRepository {
         } finally {
             lock.writeLock().unlock();
         }
+    }
+
+    private List<Item> copyAll(List<Item> source) {
+        List<Item> copies = new ArrayList<>();
+        for (Item item : source) {
+            copies.add(item.copy());
+        }
+        return copies;
     }
 
     private Item findByIdInternal(String itemId) {

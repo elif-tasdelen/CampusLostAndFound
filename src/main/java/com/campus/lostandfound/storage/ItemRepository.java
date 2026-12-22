@@ -27,5 +27,7 @@ public interface ItemRepository {
 
     Item approveClaim(String itemId, String claimId);
 
+    Item rejectClaim(String itemId, String claimId);
+
     void persist();
 }

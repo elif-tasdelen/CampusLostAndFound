@@ -3,6 +3,8 @@ package com.campus.lostandfound.network;
 import com.campus.lostandfound.model.Item;
 import com.campus.lostandfound.model.ItemStatus;
 import com.campus.lostandfound.model.OwnershipClaim;
+import com.campus.lostandfound.model.User;
+import com.campus.lostandfound.model.UserRole;
 import javafx.application.Platform;
 
 import java.io.EOFException;
@@ -13,9 +15,11 @@ import java.net.Socket;
 import java.net.SocketException;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -30,6 +34,7 @@ public class NetworkClient {
     private final String host;
     private final int port;
     private final String clientName;
+    private final Executor uiExecutor;
 
     private Socket socket;
     private ObjectOutputStream outputStream;
@@ -41,6 +46,8 @@ public class NetworkClient {
     private final BlockingQueue<String> notificationQueue = new LinkedBlockingQueue<>();
     private Thread listenerThread;
 
+    private BiConsumer<User, UserRole> onLoginSuccess;
+    private Consumer<String> onLoginFailed;
     private Consumer<List<Item>> onAllItemsReceived;
     private Consumer<Item> onItemAdded;
     private Consumer<Item> onItemUpdated;
@@ -49,9 +56,25 @@ public class NetworkClient {
     private Runnable onDisconnected;
 
     public NetworkClient(String host, int port, String clientName) {
+        this(host, port, clientName, Platform::runLater);
+    }
+
+    /**
+     * Callbacks run on the given executor; programs without JavaFX pass their own.
+     */
+    public NetworkClient(String host, int port, String clientName, Executor uiExecutor) {
         this.host = host;
         this.port = port;
         this.clientName = clientName;
+        this.uiExecutor = uiExecutor;
+    }
+
+    public void setOnLoginSuccess(BiConsumer<User, UserRole> callback) {
+        this.onLoginSuccess = callback;
+    }
+
+    public void setOnLoginFailed(Consumer<String> callback) {
+        this.onLoginFailed = callback;
     }
 
     public void setOnAllItemsReceived(Consumer<List<Item>> callback) {
@@ -109,7 +132,7 @@ public class NetworkClient {
         } finally {
             connected = false;
             if (onDisconnected != null) {
-                Platform.runLater(onDisconnected);
+                uiExecutor.execute(onDisconnected);
             }
         }
     }
@@ -119,7 +142,7 @@ public class NetworkClient {
             try {
                 String notice = notificationQueue.take();
                 if (onNotification != null) {
-                    Platform.runLater(() -> onNotification.accept(notice));
+                    uiExecutor.execute(() -> onNotification.accept(notice));
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -130,14 +153,24 @@ public class NetworkClient {
 
     private void handleServerMessage(NetworkMessage msg) {
         switch (msg.getType()) {
+            case LOGIN_SUCCESS -> {
+                if (onLoginSuccess != null) {
+                    uiExecutor.execute(() -> onLoginSuccess.accept(msg.getUser(), msg.getRole()));
+                }
+            }
+            case LOGIN_FAILED -> {
+                if (onLoginFailed != null) {
+                    uiExecutor.execute(() -> onLoginFailed.accept(msg.getMessage()));
+                }
+            }
             case ALL_ITEMS_RESPONSE -> {
                 if (onAllItemsReceived != null && msg.getItems() != null) {
-                    Platform.runLater(() -> onAllItemsReceived.accept(msg.getItems()));
+                    uiExecutor.execute(() -> onAllItemsReceived.accept(msg.getItems()));
                 }
             }
             case ITEM_ADDED -> {
                 if (onItemAdded != null && msg.getItem() != null) {
-                    Platform.runLater(() -> onItemAdded.accept(msg.getItem()));
+                    uiExecutor.execute(() -> onItemAdded.accept(msg.getItem()));
                 }
                 if (msg.getMessage() != null) {
                     notificationQueue.offer(msg.getMessage());
@@ -145,7 +178,7 @@ public class NetworkClient {
             }
             case ITEM_UPDATED -> {
                 if (onItemUpdated != null && msg.getItem() != null) {
-                    Platform.runLater(() -> onItemUpdated.accept(msg.getItem()));
+                    uiExecutor.execute(() -> onItemUpdated.accept(msg.getItem()));
                 }
                 if (msg.getMessage() != null) {
                     notificationQueue.offer(msg.getMessage());
@@ -158,12 +191,19 @@ public class NetworkClient {
             }
             case ERROR -> {
                 if (onError != null && msg.getMessage() != null) {
-                    Platform.runLater(() -> onError.accept(msg.getMessage()));
+                    uiExecutor.execute(() -> onError.accept(msg.getMessage()));
                 }
             }
             default -> {
             }
         }
+    }
+
+    /**
+     * Must be the first request after connect(); the answer arrives in onLoginSuccess or onLoginFailed.
+     */
+    public void login(String studentId, String password, boolean adminLogin) {
+        sendAsync(NetworkMessage.login(studentId, password, adminLogin));
     }
 
     public void requestSyncAll() {
@@ -186,10 +226,14 @@ public class NetworkClient {
         sendAsync(NetworkMessage.approveClaim(clientName, itemId, claimId));
     }
 
+    public void sendRejectClaim(String itemId, String claimId) {
+        sendAsync(NetworkMessage.rejectClaim(clientName, itemId, claimId));
+    }
+
     private void sendAsync(NetworkMessage msg) {
         if (!connected) {
             if (onError != null) {
-                Platform.runLater(() -> onError.accept("Not connected to server."));
+                uiExecutor.execute(() -> onError.accept("Not connected to server."));
             }
             return;
         }
@@ -202,7 +246,7 @@ public class NetworkClient {
                 } catch (IOException e) {
                     LOGGER.log(Level.WARNING, "Failed to send request to server.", e);
                     if (onError != null) {
-                        Platform.runLater(() -> onError.accept("Failed to send data: " + e.getMessage()));
+                        uiExecutor.execute(() -> onError.accept("Failed to send data: " + e.getMessage()));
                     }
                 }
             }

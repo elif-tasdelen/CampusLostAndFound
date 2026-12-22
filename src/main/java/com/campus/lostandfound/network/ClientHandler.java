@@ -1,5 +1,9 @@
 package com.campus.lostandfound.network;
 
+import com.campus.lostandfound.model.User;
+import com.campus.lostandfound.model.UserAccount;
+import com.campus.lostandfound.model.UserRole;
+
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -20,6 +24,8 @@ public class ClientHandler implements Runnable {
     // Stays null until both streams are ready; sendMessage() skips this client until then.
     private volatile ObjectOutputStream outputStream;
     private volatile boolean active = true;
+    // Null until this client has logged in.
+    private volatile UserAccount account;
 
     public ClientHandler(Socket socket, LostAndFoundServer server) {
         this.socket = socket;
@@ -37,14 +43,10 @@ public class ClientHandler implements Runnable {
             ObjectInputStream inputStream = new ObjectInputStream(socket.getInputStream());
             outputStream = newOutputStream;
 
-            // Send current catalog immediately upon connection
-            sendMessage(NetworkMessage.allItemsResponse(server.getAllItems()));
-            sendMessage(NetworkMessage.notification("Connected to Campus Lost & Found Server."));
-
             while (active && !socket.isClosed()) {
                 Object obj = inputStream.readObject();
                 if (obj instanceof NetworkMessage message) {
-                    server.enqueueClientRequest(this, message);
+                    handleMessage(message);
                 }
             }
         } catch (EOFException | SocketException e) {
@@ -55,6 +57,35 @@ public class ClientHandler implements Runnable {
             close();
             server.removeClient(this);
         }
+    }
+
+    /**
+     * Before login only LOGIN is accepted; after login requests go to the server's task queue.
+     */
+    private void handleMessage(NetworkMessage message) {
+        if (isLoggedIn()) {
+            server.enqueueClientRequest(this, message);
+        } else if (message.getType() == MessageType.LOGIN) {
+            server.login(this, message);
+        } else {
+            sendMessage(NetworkMessage.error("Please log in first."));
+        }
+    }
+
+    public void setAccount(UserAccount account) {
+        this.account = account;
+    }
+
+    public boolean isLoggedIn() {
+        return account != null;
+    }
+
+    public User getUser() {
+        return account.getUser();
+    }
+
+    public boolean isAdmin() {
+        return isLoggedIn() && account.getRole() == UserRole.ADMIN;
     }
 
     /**

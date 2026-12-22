@@ -3,6 +3,11 @@ package com.campus.lostandfound.model;
 import com.campus.lostandfound.exception.InvalidClaimException;
 import com.campus.lostandfound.exception.InvalidItemDataException;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -25,7 +30,7 @@ public abstract class Item implements Reportable {
     private String description;
     private String location;
     private ItemStatus status;
-    private final User reporter;
+    private User reporter;
     private final LocalDateTime reportedAt;
     private final List<OwnershipClaim> claims;
 
@@ -137,10 +142,7 @@ public abstract class Item implements Reportable {
     }
 
     public void approveClaim(String claimId) {
-        OwnershipClaim target = claims.stream()
-                .filter(c -> c.getClaimId().equals(claimId))
-                .findFirst()
-                .orElseThrow(() -> new InvalidClaimException("Claim not found: " + claimId));
+        OwnershipClaim target = findPendingClaim(claimId);
 
         for (OwnershipClaim claim : claims) {
             if (claim.getClaimId().equals(claimId)) {
@@ -151,6 +153,60 @@ public abstract class Item implements Reportable {
         }
         this.status = ItemStatus.RETURNED;
         target.setStatus(ClaimStatus.APPROVED);
+    }
+
+    /**
+     * Rejects one pending claim. The item status stays the same, so new claims are still possible.
+     */
+    public void rejectClaim(String claimId) {
+        findPendingClaim(claimId).setStatus(ClaimStatus.REJECTED);
+    }
+
+    private OwnershipClaim findPendingClaim(String claimId) {
+        OwnershipClaim claim = claims.stream()
+                .filter(c -> c.getClaimId().equals(claimId))
+                .findFirst()
+                .orElseThrow(() -> new InvalidClaimException("Claim not found: " + claimId));
+        if (claim.getStatus() != ClaimStatus.PENDING) {
+            throw new InvalidClaimException("This claim is already " + claim.getStatus().getDisplayName() + ".");
+        }
+        return claim;
+    }
+
+    /**
+     * Used by the server for a newly received report: the reporter is the logged-in user,
+     * and any claims or status set by the client are dropped.
+     */
+    public void startAsNewReport(User loggedInUser) {
+        this.reporter = loggedInUser;
+        this.claims.clear();
+        this.status = ItemStatus.valueOf(getReportType()); // "LOST" or "FOUND"
+    }
+
+    /**
+     * Returns an independent deep copy, so it can be sent or changed without touching this object.
+     */
+    public Item copy() {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(this);
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                return (Item) in.readObject();
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new IllegalStateException("Item could not be copied.", e);
+        }
+    }
+
+    /**
+     * Returns a copy without the claims (proof and contact note) of other users.
+     */
+    public Item copyFor(User viewer) {
+        Item copy = copy();
+        copy.claims.removeIf(claim -> !claim.getClaimant().equals(viewer));
+        return copy;
     }
 
     @Override

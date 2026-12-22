@@ -3,6 +3,8 @@ package com.campus.lostandfound.network;
 import com.campus.lostandfound.model.Item;
 import com.campus.lostandfound.model.ItemStatus;
 import com.campus.lostandfound.model.OwnershipClaim;
+import com.campus.lostandfound.model.User;
+import com.campus.lostandfound.model.UserRole;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -25,8 +27,38 @@ public class NetworkMessage implements Serializable {
     private List<Item> items;
     private String message;
 
+    // Only used by LOGIN
+    private String studentId;
+    private String password;
+    private boolean adminLogin;
+
+    // Only used by LOGIN_SUCCESS
+    private User user;
+    private UserRole role;
+
     public NetworkMessage(MessageType type) {
         this.type = type;
+    }
+
+    public static NetworkMessage login(String studentId, String password, boolean adminLogin) {
+        NetworkMessage msg = new NetworkMessage(MessageType.LOGIN);
+        msg.studentId = studentId;
+        msg.password = password;
+        msg.adminLogin = adminLogin;
+        return msg;
+    }
+
+    public static NetworkMessage loginSuccess(User user, UserRole role) {
+        NetworkMessage msg = new NetworkMessage(MessageType.LOGIN_SUCCESS);
+        msg.user = user;
+        msg.role = role;
+        return msg;
+    }
+
+    public static NetworkMessage loginFailed(String reason) {
+        NetworkMessage msg = new NetworkMessage(MessageType.LOGIN_FAILED);
+        msg.setMessage(reason);
+        return msg;
     }
 
     public static NetworkMessage syncAll(String senderName) {
@@ -72,6 +104,14 @@ public class NetworkMessage implements Serializable {
         return msg;
     }
 
+    public static NetworkMessage rejectClaim(String senderName, String itemId, String claimId) {
+        NetworkMessage msg = new NetworkMessage(MessageType.REJECT_CLAIM);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.setClaimId(claimId);
+        return msg;
+    }
+
     public static NetworkMessage itemBroadcast(MessageType type, Item item, String info) {
         NetworkMessage msg = new NetworkMessage(type);
         msg.setItem(item);
@@ -97,6 +137,26 @@ public class NetworkMessage implements Serializable {
 
     public LocalDateTime getTimestamp() {
         return timestamp;
+    }
+
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public boolean isAdminLogin() {
+        return adminLogin;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public UserRole getRole() {
+        return role;
     }
 
     public String getSenderName() {

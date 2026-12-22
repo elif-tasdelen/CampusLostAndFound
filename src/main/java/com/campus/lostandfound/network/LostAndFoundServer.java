@@ -1,9 +1,18 @@
 package com.campus.lostandfound.network;
 
+import com.campus.lostandfound.exception.InvalidItemDataException;
+import com.campus.lostandfound.exception.UnauthorizedActionException;
 import com.campus.lostandfound.model.Item;
+import com.campus.lostandfound.model.OwnershipClaim;
+import com.campus.lostandfound.model.User;
+import com.campus.lostandfound.model.UserAccount;
+import com.campus.lostandfound.model.UserRole;
 import com.campus.lostandfound.service.MatchDetectorService;
+import com.campus.lostandfound.service.PasswordHasher;
 import com.campus.lostandfound.storage.FileItemRepository;
+import com.campus.lostandfound.storage.FileUserRepository;
 import com.campus.lostandfound.storage.ItemRepository;
+import com.campus.lostandfound.storage.UserRepository;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -27,9 +36,12 @@ import java.util.logging.Logger;
 public class LostAndFoundServer {
     private static final Logger LOGGER = Logger.getLogger(LostAndFoundServer.class.getName());
     public static final int DEFAULT_PORT = 5555;
+    private static final int LOGIN_TIMEOUT_SECONDS = 15;
 
     private final int port;
     private final ItemRepository repository;
+    private final UserRepository userRepository;
+    private final PasswordHasher passwordHasher = new PasswordHasher();
     private final MatchDetectorService matchDetector = new MatchDetectorService();
     private final CopyOnWriteArrayList<ClientHandler> clients = new CopyOnWriteArrayList<>();
     private final BlockingQueue<ServerTask> taskQueue = new LinkedBlockingQueue<>();
@@ -45,9 +57,10 @@ public class LostAndFoundServer {
     private record ServerTask(ClientHandler source, NetworkMessage message) {
     }
 
-    public LostAndFoundServer(int port, Path storageFile) {
+    public LostAndFoundServer(int port, Path itemsFile, Path usersFile) throws IOException {
         this.port = port;
-        this.repository = new FileItemRepository(storageFile);
+        this.repository = new FileItemRepository(itemsFile);
+        this.userRepository = new FileUserRepository(usersFile);
     }
 
     public synchronized void start() throws IOException {
@@ -78,6 +91,7 @@ public class LostAndFoundServer {
                 ClientHandler handler = new ClientHandler(clientSocket, this);
                 clients.add(handler);
                 clientExecutor.submit(handler);
+                maintenanceExecutor.schedule(() -> closeIfNotLoggedIn(handler), LOGIN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 LOGGER.info("Accepted client: " + clientSocket.getRemoteSocketAddress()
                         + " (Total clients: " + clients.size() + ")");
             } catch (IOException e) {
@@ -85,6 +99,34 @@ public class LostAndFoundServer {
                     LOGGER.log(Level.WARNING, "Error accepting client connection.", e);
                 }
             }
+        }
+    }
+
+    private void closeIfNotLoggedIn(ClientHandler handler) {
+        if (!handler.isLoggedIn()) {
+            handler.close();
+        }
+    }
+
+    /**
+     * Checks a LOGIN message. Runs on the client's own thread, because hashing is slow on purpose
+     * and must not delay the requests of the other users.
+     */
+    void login(ClientHandler client, NetworkMessage msg) {
+        UserAccount account = userRepository.findByStudentId(msg.getStudentId()).orElse(null);
+        if (account == null
+                || !passwordHasher.matches(msg.getPassword(), account.getSalt(), account.getPasswordHash())) {
+            client.sendMessage(NetworkMessage.loginFailed("Student ID or password is incorrect."));
+        } else if (msg.isAdminLogin() && account.getRole() != UserRole.ADMIN) {
+            client.sendMessage(NetworkMessage.loginFailed("This account is not an admin account."));
+        } else if (!msg.isAdminLogin() && account.getRole() == UserRole.ADMIN) {
+            client.sendMessage(NetworkMessage.loginFailed("Please use the admin login for this account."));
+        } else {
+            client.sendMessage(NetworkMessage.loginSuccess(account.getUser(), account.getRole()));
+            client.setAccount(account);
+            client.sendMessage(NetworkMessage.notification("Connected to Campus Lost & Found Server."));
+            // The item list goes through the queue, so it cannot overtake or miss a broadcast.
+            enqueueClientRequest(client, NetworkMessage.syncAll(null));
         }
     }
 
@@ -111,17 +153,26 @@ public class LostAndFoundServer {
     private void handleTask(ClientHandler source, NetworkMessage msg) {
         try {
             switch (msg.getType()) {
-                case SYNC_ALL -> source.sendMessage(NetworkMessage.allItemsResponse(repository.findAll()));
+                case SYNC_ALL -> {
+                    List<Item> visibleItems = repository.findAll().stream()
+                            .map(item -> visibleTo(source, item))
+                            .toList();
+                    source.sendMessage(NetworkMessage.allItemsResponse(visibleItems));
+                }
 
                 case REPORT_ITEM -> {
                     Item newItem = msg.getItem();
+                    if (newItem == null || repository.findById(newItem.getId()).isPresent()) {
+                        throw new InvalidItemDataException("This report is missing or was already sent.");
+                    }
+                    newItem.startAsNewReport(source.getUser());
                     repository.save(newItem);
                     String notice = String.format("New %s report: %s (%s) by %s",
                             newItem.getReportType(),
                             newItem.getName(),
                             newItem.getLocation(),
                             newItem.getReporter().getFullName());
-                    broadcast(NetworkMessage.itemBroadcast(MessageType.ITEM_ADDED, newItem, notice));
+                    broadcastItem(MessageType.ITEM_ADDED, newItem, notice);
 
                     // Background smart match check between LOST and FOUND reports
                     List<Item> matches = matchDetector.findPotentialMatches(newItem, repository.findAll());
@@ -136,27 +187,45 @@ public class LostAndFoundServer {
                 }
 
                 case UPDATE_STATUS -> {
+                    requireAdmin(source);
                     Item updated = repository.updateStatus(msg.getItemId(), msg.getStatus());
                     String notice = String.format("Status updated: '%s' is now %s (by %s)",
                             updated.getName(),
                             updated.getStatus().getDisplayName(),
-                            msg.getSenderName() != null ? msg.getSenderName() : "User");
-                    broadcast(NetworkMessage.itemBroadcast(MessageType.ITEM_UPDATED, updated, notice));
+                            source.getUser().getFullName());
+                    broadcastItem(MessageType.ITEM_UPDATED, updated, notice);
                 }
 
                 case SUBMIT_CLAIM -> {
-                    Item updated = repository.addClaim(msg.getItemId(), msg.getClaim());
+                    if (msg.getClaim() == null) {
+                        throw new InvalidItemDataException("The claim is missing.");
+                    }
+                    // Rebuilt here, so the claimant is always the logged-in user.
+                    OwnershipClaim claim = new OwnershipClaim(msg.getItemId(), source.getUser(),
+                            msg.getClaim().getProofDescription(), msg.getClaim().getContactNote());
+                    Item updated = repository.addClaim(msg.getItemId(), claim);
                     String notice = String.format("New ownership claim on '%s' by %s",
                             updated.getName(),
-                            msg.getClaim().getClaimant().getFullName());
-                    broadcast(NetworkMessage.itemBroadcast(MessageType.ITEM_UPDATED, updated, notice));
+                            claim.getClaimant().getFullName());
+                    sendClaimUpdate(updated, claim.getClaimant(), notice);
                 }
 
                 case APPROVE_CLAIM -> {
+                    requireAdmin(source);
                     Item updated = repository.approveClaim(msg.getItemId(), msg.getClaimId());
                     String notice = String.format("Ownership claim approved! '%s' marked as Returned.",
                             updated.getName());
-                    broadcast(NetworkMessage.itemBroadcast(MessageType.ITEM_UPDATED, updated, notice));
+                    broadcastItem(MessageType.ITEM_UPDATED, updated, notice);
+                }
+
+                case REJECT_CLAIM -> {
+                    requireAdmin(source);
+                    Item updated = repository.rejectClaim(msg.getItemId(), msg.getClaimId());
+                    User claimant = updated.getClaims().stream()
+                            .filter(c -> c.getClaimId().equals(msg.getClaimId()))
+                            .findFirst().orElseThrow().getClaimant();
+                    sendClaimUpdate(updated, claimant,
+                            String.format("Ownership claim on '%s' was rejected.", updated.getName()));
                 }
 
                 default -> source.sendMessage(NetworkMessage.error("Unsupported request type: " + msg.getType()));
@@ -175,13 +244,44 @@ public class LostAndFoundServer {
         }
     }
 
-    public List<Item> getAllItems() {
-        return repository.findAll();
+    private void requireAdmin(ClientHandler client) {
+        if (!client.isAdmin()) {
+            throw new UnauthorizedActionException("Only an admin can do this.");
+        }
     }
 
-    public void broadcast(NetworkMessage message) {
+    /**
+     * Admins see everything; other users get a copy without the claims of other people.
+     */
+    private Item visibleTo(ClientHandler client, Item item) {
+        return client.isAdmin() ? item : item.copyFor(client.getUser());
+    }
+
+    private void broadcast(NetworkMessage message) {
         for (ClientHandler client : clients) {
-            client.sendMessage(message);
+            if (client.isLoggedIn()) {
+                client.sendMessage(message);
+            }
+        }
+    }
+
+    private void broadcastItem(MessageType type, Item item, String notice) {
+        for (ClientHandler client : clients) {
+            if (client.isLoggedIn()) {
+                client.sendMessage(NetworkMessage.itemBroadcast(type, visibleTo(client, item), notice));
+            }
+        }
+    }
+
+    /**
+     * Claim news goes only to the admins and to the person who made the claim.
+     */
+    private void sendClaimUpdate(Item item, User claimant, String notice) {
+        for (ClientHandler client : clients) {
+            if (client.isAdmin() || (client.isLoggedIn() && client.getUser().equals(claimant))) {
+                client.sendMessage(NetworkMessage.itemBroadcast(
+                        MessageType.ITEM_UPDATED, visibleTo(client, item), notice));
+            }
         }
     }
 
