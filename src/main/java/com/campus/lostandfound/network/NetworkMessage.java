@@ -1,0 +1,165 @@
+package com.campus.lostandfound.network;
+
+import com.campus.lostandfound.model.Item;
+import com.campus.lostandfound.model.ItemStatus;
+import com.campus.lostandfound.model.OwnershipClaim;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Serializable network packet used for client-server data exchange.
+ */
+public class NetworkMessage implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private final MessageType type;
+    private final LocalDateTime timestamp = LocalDateTime.now();
+    private String senderName;
+    private String itemId;
+    private String claimId;
+    private ItemStatus status;
+    private Item item;
+    private OwnershipClaim claim;
+    private List<Item> items;
+    private String message;
+
+    public NetworkMessage(MessageType type) {
+        this.type = type;
+    }
+
+    public static NetworkMessage syncAll(String senderName) {
+        NetworkMessage msg = new NetworkMessage(MessageType.SYNC_ALL);
+        msg.setSenderName(senderName);
+        return msg;
+    }
+
+    public static NetworkMessage allItemsResponse(List<Item> items) {
+        NetworkMessage msg = new NetworkMessage(MessageType.ALL_ITEMS_RESPONSE);
+        msg.setItems(items);
+        return msg;
+    }
+
+    public static NetworkMessage reportItem(String senderName, Item item) {
+        NetworkMessage msg = new NetworkMessage(MessageType.REPORT_ITEM);
+        msg.setSenderName(senderName);
+        msg.setItem(item);
+        return msg;
+    }
+
+    public static NetworkMessage updateStatus(String senderName, String itemId, ItemStatus status) {
+        NetworkMessage msg = new NetworkMessage(MessageType.UPDATE_STATUS);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.setStatus(status);
+        return msg;
+    }
+
+    public static NetworkMessage submitClaim(String senderName, String itemId, OwnershipClaim claim) {
+        NetworkMessage msg = new NetworkMessage(MessageType.SUBMIT_CLAIM);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.setClaim(claim);
+        return msg;
+    }
+
+    public static NetworkMessage approveClaim(String senderName, String itemId, String claimId) {
+        NetworkMessage msg = new NetworkMessage(MessageType.APPROVE_CLAIM);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.setClaimId(claimId);
+        return msg;
+    }
+
+    public static NetworkMessage itemBroadcast(MessageType type, Item item, String info) {
+        NetworkMessage msg = new NetworkMessage(type);
+        msg.setItem(item);
+        msg.setMessage(info);
+        return msg;
+    }
+
+    public static NetworkMessage notification(String text) {
+        NetworkMessage msg = new NetworkMessage(MessageType.NOTIFICATION);
+        msg.setMessage(text);
+        return msg;
+    }
+
+    public static NetworkMessage error(String errorText) {
+        NetworkMessage msg = new NetworkMessage(MessageType.ERROR);
+        msg.setMessage(errorText);
+        return msg;
+    }
+
+    public MessageType getType() {
+        return type;
+    }
+
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public String getSenderName() {
+        return senderName;
+    }
+
+    public void setSenderName(String senderName) {
+        this.senderName = senderName;
+    }
+
+    public String getItemId() {
+        return itemId;
+    }
+
+    public void setItemId(String itemId) {
+        this.itemId = itemId;
+    }
+
+    public String getClaimId() {
+        return claimId;
+    }
+
+    public void setClaimId(String claimId) {
+        this.claimId = claimId;
+    }
+
+    public ItemStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ItemStatus status) {
+        this.status = status;
+    }
+
+    public Item getItem() {
+        return item;
+    }
+
+    public void setItem(Item item) {
+        this.item = item;
+    }
+
+    public OwnershipClaim getClaim() {
+        return claim;
+    }
+
+    public void setClaim(OwnershipClaim claim) {
+        this.claim = claim;
+    }
+
+    public List<Item> getItems() {
+        return items;
+    }
+
+    public void setItems(List<Item> items) {
+        this.items = items;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+}

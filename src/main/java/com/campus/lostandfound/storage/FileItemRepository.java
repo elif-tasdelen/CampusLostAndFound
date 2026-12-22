@@ -1,0 +1,251 @@
+package com.campus.lostandfound.storage;
+
+import com.campus.lostandfound.exception.ItemNotFoundException;
+import com.campus.lostandfound.model.FoundItem;
+import com.campus.lostandfound.model.Item;
+import com.campus.lostandfound.model.ItemCategory;
+import com.campus.lostandfound.model.ItemStatus;
+import com.campus.lostandfound.model.LostItem;
+import com.campus.lostandfound.model.OwnershipClaim;
+import com.campus.lostandfound.model.User;
+
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Thread-safe file-backed repository storing serialized {@link Item} collections on disk.
+ */
+public class FileItemRepository implements ItemRepository {
+    private static final Logger LOGGER = Logger.getLogger(FileItemRepository.class.getName());
+
+    private final Path storagePath;
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private final List<Item> items = new ArrayList<>();
+
+    public FileItemRepository(Path storagePath) {
+        this.storagePath = storagePath;
+        loadFromDisk();
+    }
+
+    @Override
+    public List<Item> findAll() {
+        lock.readLock().lock();
+        try {
+            return new ArrayList<>(items);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public Optional<Item> findById(String itemId) {
+        lock.readLock().lock();
+        try {
+            return items.stream()
+                    .filter(item -> item.getId().equalsIgnoreCase(itemId))
+                    .findFirst();
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public List<Item> search(String query, ItemCategory category, ItemStatus status) {
+        lock.readLock().lock();
+        try {
+            String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+            List<Item> result = new ArrayList<>();
+            for (Item item : items) {
+                boolean matchesText = normalized.isEmpty()
+                        || item.getName().toLowerCase(Locale.ROOT).contains(normalized)
+                        || item.getDescription().toLowerCase(Locale.ROOT).contains(normalized)
+                        || item.getLocation().toLowerCase(Locale.ROOT).contains(normalized);
+                boolean matchesCategory = category == null || item.getCategory() == category;
+                boolean matchesStatus = status == null || item.getStatus() == status;
+                if (matchesText && matchesCategory && matchesStatus) {
+                    result.add(item);
+                }
+            }
+            return result;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public void save(Item item) {
+        if (item == null || !item.validateReport()) {
+            throw new IllegalArgumentException("Invalid item report cannot be saved.");
+        }
+        lock.writeLock().lock();
+        try {
+            items.removeIf(existing -> existing.getId().equals(item.getId()));
+            items.add(0, item);
+            persistInternal();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item updateStatus(String itemId, ItemStatus newStatus) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            item.setStatus(newStatus);
+            persistInternal();
+            return item;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item addClaim(String itemId, OwnershipClaim claim) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            item.addClaim(claim);
+            persistInternal();
+            return item;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item approveClaim(String itemId, String claimId) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            item.approveClaim(claimId);
+            persistInternal();
+            return item;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public void persist() {
+        lock.writeLock().lock();
+        try {
+            persistInternal();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    private Item findByIdInternal(String itemId) {
+        return items.stream()
+                .filter(i -> i.getId().equalsIgnoreCase(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadFromDisk() {
+        lock.writeLock().lock();
+        try {
+            if (Files.exists(storagePath)) {
+                try (ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(storagePath))) {
+                    Object loaded = ois.readObject();
+                    if (loaded instanceof List<?> list) {
+                        items.clear();
+                        for (Object obj : list) {
+                            if (obj instanceof Item item) {
+                                items.add(item);
+                            }
+                        }
+                        return;
+                    }
+                } catch (IOException | ClassNotFoundException e) {
+                    LOGGER.log(Level.WARNING, "Could not read existing data file, seeding defaults.", e);
+                }
+            }
+            seedInitialData();
+            persistInternal();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    private void persistInternal() {
+        try {
+            Path parent = storagePath.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Path tempFile = storagePath.resolveSibling(storagePath.getFileName() + ".tmp");
+            try (ObjectOutputStream oos = new ObjectOutputStream(Files.newOutputStream(tempFile))) {
+                oos.writeObject(new ArrayList<>(items));
+            }
+            Files.move(tempFile, storagePath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            // Fallback non-atomic move if filesystem does not support ATOMIC_MOVE
+            try {
+                Path tempFile = storagePath.resolveSibling(storagePath.getFileName() + ".tmp");
+                if (Files.exists(tempFile)) {
+                    Files.move(tempFile, storagePath, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException fallbackEx) {
+                LOGGER.log(Level.SEVERE, "Failed to persist items to disk.", fallbackEx);
+            }
+        }
+    }
+
+    private void seedInitialData() {
+        items.clear();
+        User alice = new User("Ayşe Yılmaz", "22010401", "ayse.yilmaz@baskent.edu.tr", "Computer Engineering");
+        User mehmet = new User("Mehmet Demir", "22010455", "mehmet.demir@baskent.edu.tr", "Electrical Engineering");
+        User security = new User("Kampüs Güvenlik", "SEC-01", "guvenlik@baskent.edu.tr", "Campus Security");
+
+        items.add(new LostItem(
+                "MacBook Air M2 Charger",
+                ItemCategory.ELECTRONICS,
+                "White USB-C 35W Apple adapter with a small blue sticker.",
+                "Central Library - 2nd Floor Study Hall",
+                alice,
+                "Today 11:30",
+                "Coffee treat"
+        ));
+        items.add(new FoundItem(
+                "Blue Logitech Wireless Mouse",
+                ItemCategory.ELECTRONICS,
+                "Compact wireless mouse left next to projector desk.",
+                "Engineering Building - Room B204",
+                mehmet,
+                "Engineering Security Desk",
+                true
+        ));
+        items.add(new FoundItem(
+                "Student ID Card (Bilkent/Başkent Lanyard)",
+                ItemCategory.DOCUMENTS_ID,
+                "Student card inside a red lanyard holder.",
+                "Main Cafeteria - Near Exit",
+                security,
+                "Main Gate Security Office",
+                true
+        ));
+        items.add(new LostItem(
+                "Black North Face Backpack",
+                ItemCategory.BAGS_WALLETS,
+                "Contains CSE343 notebook and silver thermos.",
+                "Sports Hall Entrance",
+                mehmet,
+                "Yesterday 16:45",
+                "Urgent - lecture notes inside"
+        ));
+    }
+}

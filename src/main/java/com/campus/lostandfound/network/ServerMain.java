@@ -1,0 +1,41 @@
+package com.campus.lostandfound.network;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Scanner;
+
+/**
+ * Standalone entry point to run the Campus Lost &amp; Found TCP server separately
+ * so multiple JavaFX clients can connect and share real-time reports.
+ */
+public class ServerMain {
+
+    public static void main(String[] args) {
+        int port = LostAndFoundServer.DEFAULT_PORT;
+        if (args.length > 0) {
+            port = Integer.parseInt(args[0]);
+        }
+        Path dataFile = Path.of("data", "campus_items.dat");
+        LostAndFoundServer server = new LostAndFoundServer(port, dataFile);
+
+        try {
+            server.start();
+            System.out.println("====================================================");
+            System.out.println(" Campus Lost & Found Server running on port " + port);
+            System.out.println(" Data file: " + dataFile.toAbsolutePath());
+            System.out.println(" Type 'exit' and press Enter to stop the server.");
+            System.out.println("====================================================");
+
+            try (Scanner scanner = new Scanner(System.in)) {
+                while (scanner.hasNextLine()) {
+                    if ("exit".equalsIgnoreCase(scanner.nextLine().trim())) {
+                        break;
+                    }
+                }
+            }
+            server.stop();
+        } catch (IOException e) {
+            System.err.println("Could not start server on port " + port + ": " + e.getMessage());
+        }
+    }
+}

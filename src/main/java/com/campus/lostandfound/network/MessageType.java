@@ -1,0 +1,17 @@
+package com.campus.lostandfound.network;
+
+/**
+ * Protocol message types exchanged between clients and the central server.
+ */
+public enum MessageType {
+    SYNC_ALL,
+    ALL_ITEMS_RESPONSE,
+    REPORT_ITEM,
+    UPDATE_STATUS,
+    SUBMIT_CLAIM,
+    APPROVE_CLAIM,
+    ITEM_ADDED,
+    ITEM_UPDATED,
+    NOTIFICATION,
+    ERROR
+}

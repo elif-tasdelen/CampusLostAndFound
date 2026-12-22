@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox alignment="CENTER" spacing="18.0" xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.campus.lostandfound.ui.LoginController">
+    <padding>
+        <Insets top="28" right="36" bottom="28" left="36"/>
+    </padding>
+
+    <VBox styleClass="card" spacing="14.0" maxWidth="540">
+        <Label text="Campus Lost &amp; Found System" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1e3a5f;"/>
+        <Label text="Sign in with your campus profile and connect to the shared Lost &amp; Found server."
+               wrapText="true" style="-fx-text-fill: #475569;"/>
+
+        <HBox spacing="8.0">
+            <Button text="Preset: Ayşe (Student)" styleClass="secondary-button" onAction="#onFillStudentOne"/>
+            <Button text="Preset: Mehmet (Student)" styleClass="secondary-button" onAction="#onFillStudentTwo"/>
+            <Button text="Preset: Campus Security" styleClass="secondary-button" onAction="#onFillSecurity"/>
+        </HBox>
+
+        <Separator/>
+
+        <GridPane hgap="12" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="135" prefWidth="145"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <Label text="Full Name:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <TextField fx:id="fullNameField" promptText="e.g., Deniz Kaya" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+            <Label text="Student / Staff ID:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="studentIdField" promptText="e.g., 22010512" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <Label text="Campus Email:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="emailField" promptText="e.g., deniz.kaya@baskent.edu.tr" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+            <Label text="Department:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <TextField fx:id="departmentField" promptText="e.g., Computer Engineering" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+            <Label text="Server Host:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+            <TextField fx:id="hostField" text="localhost" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+            <Label text="Server Port:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+            <TextField fx:id="portField" text="5555" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+        </GridPane>
+
+        <CheckBox fx:id="autoStartServerCheck"
+                  text="Start embedded local server automatically if no server is running"
+                  selected="true"/>
+
+        <Label fx:id="errorLabel" text="" wrapText="true" style="-fx-text-fill: #dc2626; -fx-font-weight: bold;"/>
+
+        <HBox alignment="CENTER_RIGHT" spacing="10">
+            <Button fx:id="connectButton" text="Connect &amp; Enter System" styleClass="primary-button"
+                    onAction="#onConnectClick"/>
+        </HBox>
+    </VBox>
+</VBox>
