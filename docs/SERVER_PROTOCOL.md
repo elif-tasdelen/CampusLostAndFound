@@ -18,12 +18,21 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 | `LOGIN` | `studentId`, `password`, `adminLogin` | Giriş yapmamış client | `LOGIN_SUCCESS` veya `LOGIN_FAILED` |
 | `SYNC_ALL` | - | Herkes | `ALL_ITEMS_RESPONSE` |
 | `REPORT_ITEM` | `item` | Herkes | Herkese `ITEM_ADDED` |
-| `SUBMIT_CLAIM` | `itemId`, `claim` | Herkes | Adminlere ve gönderene `ITEM_UPDATED` |
+| `SUBMIT_CLAIM` | `itemId`, `claim` | Herkes | Gönderene `CLAIM_ACCEPTED` veya `CLAIM_REFUSED`. Kabul edilirse adminlere ve gönderene `ITEM_UPDATED` |
 | `APPROVE_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Herkese `ITEM_UPDATED`, eşya `RETURNED` olur |
 | `REJECT_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Adminlere ve isteğin sahibine `ITEM_UPDATED`, eşyanın durumu değişmez |
 | `UPDATE_STATUS` | `itemId`, `status` | Yalnızca admin | Herkese `ITEM_UPDATED` |
 
-İstek kabul edilmezse yalnızca gönderene `ERROR` gelir, nedeni `message` alanındadır.
+`LOGIN` ve `SUBMIT_CLAIM` dışındaki bir istek kabul edilmezse yalnızca gönderene `ERROR` gelir, nedeni `message` alanındadır.
+
+### Sahiplik isteği kuralları
+
+Server isteği şu durumlarda kaydetmez ve `CLAIM_REFUSED` gönderir:
+- Eşyanın durumu `FOUND` değilse.
+- Eşyayı isteği gönderen kişi bildirmişse.
+- Aynı kişinin bu eşya için bekleyen bir isteği varsa. Admin reddettikten sonra yeniden istek gönderilebilir.
+
+`CLAIM_REFUSED` ile admin'in reddetmesi farklıdır: ilkinde istek hiç kaydedilmez, ikincisinde kayıtlı isteğin durumu `REJECTED` olur.
 
 ## Server'dan client'a
 
@@ -34,6 +43,8 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 | `ALL_ITEMS_RESPONSE` | `items` | Tüm ilanlar |
 | `ITEM_ADDED`, `ITEM_UPDATED` | `item`, `message` | Yeni veya değişen ilan ve bildirim metni |
 | `NOTIFICATION` | `message` | Bilgi mesajı, olası eşleşme gibi |
+| `CLAIM_ACCEPTED` | `itemId` | Sahiplik isteği kaydedildi, admin onayı bekliyor |
+| `CLAIM_REFUSED` | `itemId`, `message` | Sahiplik isteği kaydedilmedi, nedeni kullanıcıya gösterilebilir |
 | `ERROR` | `message` | İstek yapılamadı |
 
 `LOGIN_FAILED` nedenleri:
@@ -67,6 +78,7 @@ client.login(studentId, password, adminLogin);
 
 - Callback'leri `connect()` çağrısından **önce** atayın. Hepsi JavaFX thread'inde çalışır.
 - Başarısız girişten sonra `disconnect()` çağırın, yeni denemede yeni bir `NetworkClient` oluşturun.
+- `sendOwnershipClaim` çağırmadan önce `setOnClaimAccepted` ve `setOnClaimRefused` atayın, başarı mesajını yalnızca `onClaimAccepted` içinde gösterin. Bağlantı cevap gelmeden koparsa da `onClaimRefused` çalışır, yani buton pasif kalmaz. Örnek: `ClaimController.onSubmitClaim()`.
 - Rolü yalnızca `onLoginSuccess` verir, `User` içinde yoktur. Ekranlarda gerekiyorsa `AppSession` içinde saklayın.
 
 | Metot | Ne yapar |

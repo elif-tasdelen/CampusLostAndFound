@@ -96,6 +96,25 @@ public class NetworkMessage implements Serializable {
         return msg;
     }
 
+    /**
+     * The server saved the claim; it now waits for an admin.
+     */
+    public static NetworkMessage claimAccepted(String itemId) {
+        NetworkMessage msg = new NetworkMessage(MessageType.CLAIM_ACCEPTED);
+        msg.setItemId(itemId);
+        return msg;
+    }
+
+    /**
+     * The server did not save the claim. Not the same as an admin rejecting a saved claim.
+     */
+    public static NetworkMessage claimRefused(String itemId, String reason) {
+        NetworkMessage msg = new NetworkMessage(MessageType.CLAIM_REFUSED);
+        msg.setItemId(itemId);
+        msg.setMessage(reason);
+        return msg;
+    }
+
     public static NetworkMessage approveClaim(String senderName, String itemId, String claimId) {
         NetworkMessage msg = new NetworkMessage(MessageType.APPROVE_CLAIM);
         msg.setSenderName(senderName);

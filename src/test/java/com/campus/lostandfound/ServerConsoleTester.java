@@ -94,6 +94,8 @@ public class ServerConsoleTester {
             System.out.println("GİRİŞ BAŞARILI: " + user + " - " + role);
         });
         client.setOnLoginFailed(reason -> System.out.println("GİRİŞ REDDEDİLDİ: " + reason));
+        client.setOnClaimAccepted(() -> System.out.println("İSTEK KABUL EDİLDİ, admin onayı bekleniyor."));
+        client.setOnClaimRefused(reason -> System.out.println("İSTEK KABUL EDİLMEDİ: " + reason));
         client.setOnAllItemsReceived(items -> {
             ITEMS.clear();
             ITEMS.addAll(items);

@@ -12,6 +12,8 @@ public enum MessageType {
     REPORT_ITEM,
     UPDATE_STATUS,
     SUBMIT_CLAIM,
+    CLAIM_ACCEPTED,
+    CLAIM_REFUSED,
     APPROVE_CLAIM,
     REJECT_CLAIM,
     ITEM_ADDED,

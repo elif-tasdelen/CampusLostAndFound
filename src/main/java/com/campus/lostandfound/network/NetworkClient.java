@@ -19,6 +19,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -48,6 +49,9 @@ public class NetworkClient {
 
     private BiConsumer<User, UserRole> onLoginSuccess;
     private Consumer<String> onLoginFailed;
+    private Runnable onClaimAccepted;
+    private Consumer<String> onClaimRefused;
+    private final AtomicBoolean waitingForClaimAnswer = new AtomicBoolean(false);
     private Consumer<List<Item>> onAllItemsReceived;
     private Consumer<Item> onItemAdded;
     private Consumer<Item> onItemUpdated;
@@ -75,6 +79,17 @@ public class NetworkClient {
 
     public void setOnLoginFailed(Consumer<String> callback) {
         this.onLoginFailed = callback;
+    }
+
+    public void setOnClaimAccepted(Runnable callback) {
+        this.onClaimAccepted = callback;
+    }
+
+    /**
+     * Receives the reason. Also called when the connection is lost before the server answers.
+     */
+    public void setOnClaimRefused(Consumer<String> callback) {
+        this.onClaimRefused = callback;
     }
 
     public void setOnAllItemsReceived(Consumer<List<Item>> callback) {
@@ -131,6 +146,7 @@ public class NetworkClient {
             LOGGER.log(Level.WARNING, "Network listener error.", e);
         } finally {
             connected = false;
+            refuseWaitingClaim("Connection was lost before the server answered. Log in again and check your claims.");
             if (onDisconnected != null) {
                 uiExecutor.execute(onDisconnected);
             }
@@ -163,6 +179,12 @@ public class NetworkClient {
                     uiExecutor.execute(() -> onLoginFailed.accept(msg.getMessage()));
                 }
             }
+            case CLAIM_ACCEPTED -> {
+                if (waitingForClaimAnswer.getAndSet(false) && onClaimAccepted != null) {
+                    uiExecutor.execute(onClaimAccepted);
+                }
+            }
+            case CLAIM_REFUSED -> refuseWaitingClaim(msg.getMessage());
             case ALL_ITEMS_RESPONSE -> {
                 if (onAllItemsReceived != null && msg.getItems() != null) {
                     uiExecutor.execute(() -> onAllItemsReceived.accept(msg.getItems()));
@@ -206,6 +228,15 @@ public class NetworkClient {
         sendAsync(NetworkMessage.login(studentId, password, adminLogin));
     }
 
+    /**
+     * Makes sure every sent claim gets exactly one answer, even without a connection.
+     */
+    private void refuseWaitingClaim(String reason) {
+        if (waitingForClaimAnswer.getAndSet(false) && onClaimRefused != null) {
+            uiExecutor.execute(() -> onClaimRefused.accept(reason));
+        }
+    }
+
     public void requestSyncAll() {
         sendAsync(NetworkMessage.syncAll(clientName));
     }
@@ -219,6 +250,7 @@ public class NetworkClient {
     }
 
     public void sendOwnershipClaim(String itemId, OwnershipClaim claim) {
+        waitingForClaimAnswer.set(true);
         sendAsync(NetworkMessage.submitClaim(clientName, itemId, claim));
     }
 
@@ -232,6 +264,7 @@ public class NetworkClient {
 
     private void sendAsync(NetworkMessage msg) {
         if (!connected) {
+            refuseWaitingClaim("Not connected to server.");
             if (onError != null) {
                 uiExecutor.execute(() -> onError.accept("Not connected to server."));
             }
@@ -245,6 +278,7 @@ public class NetworkClient {
                     outputStream.flush();
                 } catch (IOException e) {
                     LOGGER.log(Level.WARNING, "Failed to send request to server.", e);
+                    refuseWaitingClaim("Your claim could not be sent. Log in again and try once more.");
                     if (onError != null) {
                         uiExecutor.execute(() -> onError.accept("Failed to send data: " + e.getMessage()));
                     }

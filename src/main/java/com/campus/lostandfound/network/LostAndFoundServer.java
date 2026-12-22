@@ -196,19 +196,7 @@ public class LostAndFoundServer {
                     broadcastItem(MessageType.ITEM_UPDATED, updated, notice);
                 }
 
-                case SUBMIT_CLAIM -> {
-                    if (msg.getClaim() == null) {
-                        throw new InvalidItemDataException("The claim is missing.");
-                    }
-                    // Rebuilt here, so the claimant is always the logged-in user.
-                    OwnershipClaim claim = new OwnershipClaim(msg.getItemId(), source.getUser(),
-                            msg.getClaim().getProofDescription(), msg.getClaim().getContactNote());
-                    Item updated = repository.addClaim(msg.getItemId(), claim);
-                    String notice = String.format("New ownership claim on '%s' by %s",
-                            updated.getName(),
-                            claim.getClaimant().getFullName());
-                    sendClaimUpdate(updated, claim.getClaimant(), notice);
-                }
+                case SUBMIT_CLAIM -> submitClaim(source, msg);
 
                 case APPROVE_CLAIM -> {
                     requireAdmin(source);
@@ -241,6 +229,28 @@ public class LostAndFoundServer {
             repository.persist();
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Background maintenance error.", e);
+        }
+    }
+
+    /**
+     * Saves the claim and answers the sender with CLAIM_ACCEPTED, or with CLAIM_REFUSED and the reason.
+     */
+    private void submitClaim(ClientHandler source, NetworkMessage msg) {
+        try {
+            if (msg.getClaim() == null) {
+                throw new InvalidItemDataException("The claim is missing.");
+            }
+            // Rebuilt here, so the claimant is always the logged-in user.
+            OwnershipClaim claim = new OwnershipClaim(msg.getItemId(), source.getUser(),
+                    msg.getClaim().getProofDescription(), msg.getClaim().getContactNote());
+            Item updated = repository.addClaim(msg.getItemId(), claim);
+            String notice = String.format("New ownership claim on '%s' by %s",
+                    updated.getName(),
+                    claim.getClaimant().getFullName());
+            sendClaimUpdate(updated, claim.getClaimant(), notice);
+            source.sendMessage(NetworkMessage.claimAccepted(updated.getId()));
+        } catch (RuntimeException ex) {
+            source.sendMessage(NetworkMessage.claimRefused(msg.getItemId(), ex.getMessage()));
         }
     }
 

@@ -135,8 +135,17 @@ public abstract class Item implements Reportable {
         if (claim == null) {
             throw new InvalidClaimException("Ownership claim cannot be null.");
         }
-        if (this.status == ItemStatus.RETURNED) {
-            throw new InvalidClaimException("Cannot submit a claim for an item that has already been returned.");
+        if (this.status != ItemStatus.FOUND) {
+            throw new InvalidClaimException("Only items with status Found can be claimed. This item is "
+                    + this.status.getDisplayName() + ".");
+        }
+        if (claim.getClaimant().equals(this.reporter)) {
+            throw new InvalidClaimException("You cannot claim an item that you reported yourself.");
+        }
+        for (OwnershipClaim existing : claims) {
+            if (existing.getStatus() == ClaimStatus.PENDING && existing.getClaimant().equals(claim.getClaimant())) {
+                throw new InvalidClaimException("You already have a pending claim for this item.");
+            }
         }
         this.claims.add(claim);
     }

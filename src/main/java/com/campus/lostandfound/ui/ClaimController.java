@@ -45,6 +45,7 @@ public class ClaimController {
     private Button submitClaimButton;
 
     private final AppSession session = AppSession.getInstance();
+    private boolean waitingForAnswer = false;
 
     @FXML
     public void initialize() {
@@ -86,7 +87,7 @@ public class ClaimController {
 
         claimsListView.getItems().setAll(item.getClaims());
         boolean alreadyReturned = item.getStatus() == ItemStatus.RETURNED;
-        submitClaimButton.setDisable(alreadyReturned);
+        submitClaimButton.setDisable(alreadyReturned || waitingForAnswer);
         approveClaimButton.setDisable(true);
         if (alreadyReturned) {
             claimErrorLabel.setText("This item has already been returned to its owner.");
@@ -115,14 +116,27 @@ public class ClaimController {
                 claimErrorLabel.setText("Disconnected from server.");
                 return;
             }
+            client.setOnClaimAccepted(() -> {
+                setWaitingForAnswer(false);
+                proofArea.clear();
+                contactNoteField.clear();
+                session.showAlert(Alert.AlertType.INFORMATION, "Claim Submitted",
+                        "The server saved your claim. An admin will review it.");
+            });
+            client.setOnClaimRefused(reason -> {
+                setWaitingForAnswer(false);
+                claimErrorLabel.setText(reason);
+            });
+            setWaitingForAnswer(true);
             client.sendOwnershipClaim(item.getId(), claim);
-            proofArea.clear();
-            contactNoteField.clear();
-            session.showAlert(Alert.AlertType.INFORMATION, "Claim Submitted",
-                    "Your ownership claim has been sent and broadcast across the network.");
         } catch (InvalidItemDataException | InvalidClaimException ex) {
             claimErrorLabel.setText(ex.getMessage());
         }
+    }
+
+    private void setWaitingForAnswer(boolean waiting) {
+        waitingForAnswer = waiting;
+        submitClaimButton.setDisable(waiting);
     }
 
     @FXML
