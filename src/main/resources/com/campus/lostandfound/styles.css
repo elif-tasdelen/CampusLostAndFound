@@ -102,15 +102,10 @@
 }
 
 /* Login screen */
-.university-title {
-    -fx-text-fill: #c8102e;
-    -fx-font-size: 34px;
+.app-title {
+    -fx-text-fill: #1f2937;
+    -fx-font-size: 30px;
     -fx-font-weight: bold;
-}
-
-.university-subtitle {
-    -fx-text-fill: #475569;
-    -fx-font-size: 16px;
 }
 
 .login-tabs {
@@ -120,11 +115,6 @@
 
 .login-tabs .tab:selected .tab-label {
     -fx-text-fill: #c8102e;
-    -fx-font-weight: bold;
-}
-
-.mail-suffix {
-    -fx-text-fill: #475569;
     -fx-font-weight: bold;
 }
 

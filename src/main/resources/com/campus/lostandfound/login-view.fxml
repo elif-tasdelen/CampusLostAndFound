@@ -7,18 +7,21 @@
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER" spacing="6.0" xmlns="http://javafx.com/javafx/21"
+<VBox alignment="CENTER" spacing="6.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.campus.lostandfound.ui.LoginController">
     <padding>
         <Insets top="28" right="36" bottom="28" left="36"/>
     </padding>
 
-    <Label text="BAŞKENT ÜNİVERSİTESİ" styleClass="university-title"/>
-    <Label text="Campus Lost and Found System" styleClass="university-subtitle"/>
+    <ImageView fitHeight="120" preserveRatio="true" smooth="true">
+        <Image url="@baskent-logo.png"/>
+    </ImageView>
+    <Label text="Campus Lost and Found System" styleClass="app-title"/>
 
     <VBox styleClass="card" spacing="12.0" maxWidth="460">
         <VBox.margin>
@@ -32,10 +35,7 @@
                         <Insets top="16"/>
                     </padding>
                     <Label text="Student ID"/>
-                    <HBox spacing="8.0" alignment="CENTER_LEFT">
-                        <TextField fx:id="studentIdField" promptText="22010401" HBox.hgrow="ALWAYS"/>
-                        <Label text="\@mail.baskent.edu.tr" styleClass="mail-suffix"/>
-                    </HBox>
+                    <TextField fx:id="studentIdField" promptText="Student number"/>
                     <Label text="Password"/>
                     <PasswordField fx:id="studentPasswordField" onAction="#onStudentLogin"/>
                     <Button fx:id="studentLoginButton" text="Login" styleClass="login-button" maxWidth="Infinity"
