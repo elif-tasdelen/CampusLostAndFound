@@ -12,6 +12,10 @@ import java.util.UUID;
 public class User implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** Tek admin hesabinin ogrenci/personel numarasi ve sifresi. */
+    public static final String ADMIN_ID = "SEC-01";
+    public static final String ADMIN_PASSWORD = "admin123";
+
     private final String userId;
     private String fullName;
     private String studentOrStaffId;
@@ -82,6 +86,11 @@ public class User implements Serializable {
 
     public void setDepartment(String department) {
         this.department = (department == null || department.isBlank()) ? "General" : department.trim();
+    }
+
+    /** Bu kullanici admin hesabi mi? */
+    public boolean isAdmin() {
+        return ADMIN_ID.equals(studentOrStaffId);
     }
 
     @Override
