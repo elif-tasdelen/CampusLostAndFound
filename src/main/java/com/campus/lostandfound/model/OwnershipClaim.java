@@ -19,10 +19,13 @@ public class OwnershipClaim implements Serializable {
     private final User claimant;
     private final String proofDescription;
     private final String contactNote;
+    private final String questionAnswer;
     private final LocalDateTime submittedAt;
     private ClaimStatus status;
+    private String handoverCode;
 
-    public OwnershipClaim(String itemId, User claimant, String proofDescription, String contactNote) {
+    public OwnershipClaim(String itemId, User claimant, String proofDescription, String contactNote,
+                          String questionAnswer) {
         if (itemId == null || itemId.isBlank()) {
             throw new InvalidItemDataException("Claim must reference a valid item ID.");
         }
@@ -37,6 +40,7 @@ public class OwnershipClaim implements Serializable {
         this.claimant = claimant;
         this.proofDescription = proofDescription.trim();
         this.contactNote = contactNote == null ? "" : contactNote.trim();
+        this.questionAnswer = questionAnswer == null ? "" : questionAnswer.trim();
         this.submittedAt = LocalDateTime.now();
         this.status = ClaimStatus.PENDING;
     }
@@ -59,6 +63,24 @@ public class OwnershipClaim implements Serializable {
 
     public String getContactNote() {
         return contactNote;
+    }
+
+    /**
+     * The student's answer to the secret question of the item, or an empty text.
+     */
+    public String getQuestionAnswer() {
+        return questionAnswer == null ? "" : questionAnswer; // null in files saved by older versions
+    }
+
+    /**
+     * Set when the admin approves the claim. The server sends it only to the claimant.
+     */
+    public String getHandoverCode() {
+        return handoverCode;
+    }
+
+    public void setHandoverCode(String handoverCode) {
+        this.handoverCode = handoverCode;
     }
 
     public LocalDateTime getSubmittedAt() {

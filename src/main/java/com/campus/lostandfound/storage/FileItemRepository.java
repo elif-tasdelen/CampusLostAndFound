@@ -1,5 +1,6 @@
 package com.campus.lostandfound.storage;
 
+import com.campus.lostandfound.exception.InvalidItemDataException;
 import com.campus.lostandfound.exception.ItemNotFoundException;
 import com.campus.lostandfound.model.FoundItem;
 import com.campus.lostandfound.model.Item;
@@ -105,7 +106,7 @@ public class FileItemRepository implements ItemRepository {
         lock.writeLock().lock();
         try {
             Item item = findByIdInternal(itemId);
-            item.setStatus(newStatus);
+            item.changeStatus(newStatus);
             persistInternal();
             return item.copy();
         } finally {
@@ -145,6 +146,34 @@ public class FileItemRepository implements ItemRepository {
         try {
             Item item = findByIdInternal(itemId);
             item.rejectClaim(claimId);
+            persistInternal();
+            return item.copy();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item setSecretQuestion(String itemId, String question, String answer) {
+        lock.writeLock().lock();
+        try {
+            if (!(findByIdInternal(itemId) instanceof FoundItem item)) {
+                throw new InvalidItemDataException("Only found items can have a secret question.");
+            }
+            item.setSecretQuestion(question, answer);
+            persistInternal();
+            return item.copy();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Item completeHandover(String itemId, String code) {
+        lock.writeLock().lock();
+        try {
+            Item item = findByIdInternal(itemId);
+            item.completeHandover(code);
             persistInternal();
             return item.copy();
         } finally {
@@ -256,7 +285,7 @@ public class FileItemRepository implements ItemRepository {
                 "Today 11:30",
                 "Coffee treat"
         ));
-        items.add(new FoundItem(
+        FoundItem mouse = new FoundItem(
                 "Mouse",
                 ItemCategory.ELECTRONICS,
                 "Blue Logitech wireless mouse left next to projector desk.",
@@ -264,7 +293,9 @@ public class FileItemRepository implements ItemRepository {
                 mehmet,
                 "Engineering Security Desk",
                 true
-        ));
+        );
+        mouse.setSecretQuestion("What brand is it?", "Logitech");
+        items.add(mouse);
         items.add(new FoundItem(
                 "Student ID Card",
                 ItemCategory.DOCUMENTS_ID,

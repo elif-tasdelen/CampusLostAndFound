@@ -30,7 +30,8 @@ public class MatchDetectorService {
             if (candidate.getId().equals(newItem.getId())) {
                 continue;
             }
-            if (candidate.getStatus() == ItemStatus.RETURNED) {
+            if (candidate.getStatus() == ItemStatus.RETURNED
+                    || candidate.getStatus() == ItemStatus.READY_FOR_PICKUP) {
                 continue;
             }
             // Match LOST against FOUND and vice versa

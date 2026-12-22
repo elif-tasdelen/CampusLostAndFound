@@ -32,7 +32,7 @@ public class ServerConsoleTester {
             port = Integer.parseInt(args[0]);
         }
         while (true) {
-            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 8 Sil | 0 Çıkış");
+            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 8 Sil | 9 Teslim kodu | 10 Gizli soru | 0 Çıkış");
             String choice = ask("Seçim");
             if (choice.equals("0")) {
                 break;
@@ -68,12 +68,15 @@ public class ServerConsoleTester {
             case "4" -> {
                 Item item = askItem();
                 client.sendOwnershipClaim(item.getId(),
-                        new OwnershipClaim(item.getId(), currentUser(), ask("Sahiplik kanıtı"), ask("İletişim notu")));
+                        new OwnershipClaim(item.getId(), currentUser(), ask("Sahiplik kanıtı"), ask("İletişim notu"),
+                                item instanceof FoundItem found && found.getSecretQuestion() != null ? ask(found.getSecretQuestion()) : ""));
             }
             case "5" -> client.sendApproveClaim(askItem().getId(), ask("İstek kodu"));
             case "6" -> client.sendRejectClaim(askItem().getId(), ask("İstek kodu"));
             case "7" -> client.sendStatusUpdate(askItem().getId(),
                     ItemStatus.valueOf(ask("Yeni durum (LOST, FOUND, RETURNED)").toUpperCase(java.util.Locale.ROOT)));
+            case "10" -> client.sendSecretQuestion(askItem().getId(), ask("Gizli soru"), ask("Doğru cevap"));
+            case "9" -> client.sendHandoverCode(askItem().getId(), ask("Teslim kodu"));
             case "8" -> client.sendDeleteItem(askItem().getId());
             default -> System.out.println("Menüden bir sayı seçin.");
         }
@@ -130,7 +133,8 @@ public class ServerConsoleTester {
             System.out.println((i + 1) + ") " + item.getReportSummary());
             for (OwnershipClaim claim : item.getClaims()) {
                 System.out.println("      istek " + claim + " | kanıt: " + claim.getProofDescription()
-                        + " | iletişim: " + claim.getContactNote());
+                        + " | iletişim: " + claim.getContactNote() + " | cevap: " + claim.getQuestionAnswer()
+                        + " | teslim kodu: " + claim.getHandoverCode());
             }
         }
     }

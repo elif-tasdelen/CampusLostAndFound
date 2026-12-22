@@ -40,7 +40,7 @@
                 <HBox spacing="10" alignment="CENTER_LEFT">
                     <TextField fx:id="searchField" promptText="Search by item name" HBox.hgrow="ALWAYS"/>
                     <Label text="Status:"/>
-                    <ComboBox fx:id="statusFilterCombo" prefWidth="120"/>
+                    <ComboBox fx:id="statusFilterCombo" prefWidth="150"/>
                 </HBox>
                 <TableView fx:id="itemsTable" VBox.vgrow="ALWAYS">
                     <columnResizePolicy>
@@ -50,7 +50,7 @@
                         <TableColumn fx:id="colType" text="Type" prefWidth="70"/>
                         <TableColumn fx:id="colName" text="Item" prefWidth="170"/>
                         <TableColumn fx:id="colCategory" text="Category" prefWidth="130"/>
-                        <TableColumn fx:id="colStatus" text="Status" prefWidth="85"/>
+                        <TableColumn fx:id="colStatus" text="Status" prefWidth="110"/>
                         <TableColumn fx:id="colDate" text="Date" prefWidth="130"/>
                     </columns>
                 </TableView>
@@ -78,7 +78,7 @@
                     </HBox>
                     <Button fx:id="deleteButton" text="Delete" styleClass="danger-button" onAction="#onDeleteItem"/>
                 </HBox>
-                <Label fx:id="requestLabel" style="-fx-font-weight: bold;"/>
+                <Label fx:id="requestLabel" wrapText="true" minHeight="-Infinity" style="-fx-font-weight: bold;"/>
                 <Button fx:id="claimButton" text="This Is Mine" styleClass="primary-button" maxWidth="Infinity"
                         onAction="#onOpenClaimScreen"/>
             </VBox>

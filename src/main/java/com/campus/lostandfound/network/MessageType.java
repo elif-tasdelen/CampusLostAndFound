@@ -16,6 +16,8 @@ public enum MessageType {
     CLAIM_REFUSED,
     APPROVE_CLAIM,
     REJECT_CLAIM,
+    COMPLETE_HANDOVER,
+    SET_QUESTION,
     DELETE_ITEM,
     ITEM_ADDED,
     ITEM_UPDATED,

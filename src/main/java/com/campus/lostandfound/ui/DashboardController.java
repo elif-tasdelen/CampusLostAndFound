@@ -93,7 +93,8 @@ public class DashboardController {
         userLabel.setText(session.getCurrentUser().getFullName() + (admin ? " (Admin)" : " (Student)"));
         setVisible(statisticsButton, admin);
         setVisible(reportButton, !admin);
-        updateStatusCombo.getItems().setAll(ItemStatus.values());
+        // "Ready for Pickup" is set only by approving a request.
+        updateStatusCombo.getItems().setAll(ItemStatus.LOST, ItemStatus.FOUND, ItemStatus.RETURNED);
         notificationLabel.textProperty().bind(Bindings.stringValueAt(session.getNotifications(), 0));
 
         setupFilters();
@@ -170,14 +171,19 @@ public class DashboardController {
         if (admin) {
             long pending = item.getClaims().stream().filter(c -> c.getStatus() == ClaimStatus.PENDING).count();
             requestLabel.setText("Waiting requests: " + pending);
+            // Found items open also without requests, so the admin can add a secret question.
             claimButton.setText("Review Requests");
-            claimButton.setDisable(item.getClaims().isEmpty());
+            claimButton.setDisable(item.getClaims().isEmpty() && item.getStatus() != ItemStatus.FOUND);
         } else {
             // The server sends a student only their own requests.
             OwnershipClaim myRequest = item.getClaims().isEmpty() ? null : item.getClaims().get(item.getClaims().size() - 1);
             boolean waiting = myRequest != null && myRequest.getStatus() == ClaimStatus.PENDING;
             if (myRequest != null) {
                 requestLabel.setText("Your request: " + myRequest.getStatus().getDisplayName());
+                if (myRequest.getHandoverCode() != null) {
+                    requestLabel.setText("Your request is approved.\nHandover code: " + myRequest.getHandoverCode()
+                            + "\nTell it to the admin when you pick up the item.");
+                }
             }
             boolean mine = item.getReporter().equals(session.getCurrentUser());
             claimButton.setText("This Is Mine");
@@ -235,7 +241,7 @@ public class DashboardController {
 
     @FXML
     protected void onOpenClaimScreen() {
-        session.navigateTo("claim-view.fxml", "Request — " + session.getSelectedItem().getName(), 760, 600);
+        session.navigateTo("claim-view.fxml", "Request — " + session.getSelectedItem().getName(), 760, 680);
     }
 
     @FXML

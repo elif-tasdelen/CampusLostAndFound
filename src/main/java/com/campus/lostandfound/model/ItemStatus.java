@@ -6,6 +6,7 @@ package com.campus.lostandfound.model;
 public enum ItemStatus {
     LOST("Lost"),
     FOUND("Found"),
+    READY_FOR_PICKUP("Ready for Pickup"),
     RETURNED("Returned");
 
     private final String displayName;

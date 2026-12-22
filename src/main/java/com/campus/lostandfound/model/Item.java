@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ public abstract class Item implements Reportable {
     protected static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private static final String HIDDEN = "Only the admin can see this.";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final String id;
     private String name;
@@ -115,6 +117,28 @@ public abstract class Item implements Reportable {
         this.status = status;
     }
 
+    /**
+     * Status change by the admin. A found item cannot be marked as returned here,
+     * because that needs the handover code of the owner.
+     */
+    public void changeStatus(ItemStatus newStatus) {
+        if (newStatus == ItemStatus.READY_FOR_PICKUP) {
+            throw new InvalidItemDataException("Approve a request to make an item ready for pickup.");
+        }
+        boolean needsCode = getReportType().equals("FOUND") || status == ItemStatus.READY_FOR_PICKUP;
+        if (newStatus == ItemStatus.RETURNED && needsCode) {
+            throw new InvalidItemDataException("This item needs the handover code of its owner.");
+        }
+        setStatus(newStatus);
+        // The item is open again, so an earlier approval and its code are no longer valid.
+        for (OwnershipClaim claim : claims) {
+            if (claim.getStatus() == ClaimStatus.APPROVED) {
+                claim.setStatus(ClaimStatus.REJECTED);
+                claim.setHandoverCode(null);
+            }
+        }
+    }
+
     @Override
     public User getReporter() {
         return reporter;
@@ -152,6 +176,9 @@ public abstract class Item implements Reportable {
         this.claims.add(claim);
     }
 
+    /**
+     * Approves one claim, rejects the other pending ones and creates the 6-digit handover code.
+     */
     public void approveClaim(String claimId) {
         OwnershipClaim target = findPendingClaim(claimId);
 
@@ -162,8 +189,26 @@ public abstract class Item implements Reportable {
                 claim.setStatus(ClaimStatus.REJECTED);
             }
         }
+        target.setHandoverCode(String.format("%06d", RANDOM.nextInt(1_000_000)));
+        this.status = ItemStatus.READY_FOR_PICKUP;
+    }
+
+    /**
+     * The owner tells the code to the admin when picking up the item. Only the right code returns the item.
+     */
+    public void completeHandover(String code) {
+        if (status != ItemStatus.READY_FOR_PICKUP) {
+            throw new InvalidClaimException("This item is not waiting for pickup.");
+        }
+        OwnershipClaim approved = claims.stream()
+                .filter(c -> c.getStatus() == ClaimStatus.APPROVED)
+                .findFirst()
+                .orElseThrow(() -> new InvalidClaimException("There is no approved request."));
+        if (approved.getHandoverCode() == null || !approved.getHandoverCode().equals(code)) {
+            throw new InvalidClaimException("Wrong handover code. The item was not returned.");
+        }
+        approved.setHandoverCode(null); // a code works only once
         this.status = ItemStatus.RETURNED;
-        target.setStatus(ClaimStatus.APPROVED);
     }
 
     /**
@@ -171,6 +216,10 @@ public abstract class Item implements Reportable {
      */
     public void rejectClaim(String claimId) {
         findPendingClaim(claimId).setStatus(ClaimStatus.REJECTED);
+    }
+
+    protected boolean hasPendingClaim() {
+        return claims.stream().anyMatch(claim -> claim.getStatus() == ClaimStatus.PENDING);
     }
 
     private OwnershipClaim findPendingClaim(String claimId) {
@@ -212,6 +261,15 @@ public abstract class Item implements Reportable {
     }
 
     /**
+     * The admin sees everything except the handover code, which must come from the owner.
+     */
+    public Item copyForAdmin() {
+        Item copy = copy();
+        copy.claims.forEach(claim -> claim.setHandoverCode(null));
+        return copy;
+    }
+
+    /**
      * Returns the copy that a student may see. Claims of other people are always removed.
      * The details are hidden too, so nobody can use them to write a fake claim. Only the reporter
      * and the person whose claim was approved keep the details.
@@ -219,6 +277,7 @@ public abstract class Item implements Reportable {
     public Item copyFor(User viewer) {
         Item copy = copy();
         copy.claims.removeIf(claim -> !claim.getClaimant().equals(viewer));
+        copy.hideSecretAnswer();
         boolean approved = copy.claims.stream().anyMatch(claim -> claim.getStatus() == ClaimStatus.APPROVED);
         if (!reporter.equals(viewer) && !approved) {
             copy.description = HIDDEN;
@@ -239,6 +298,12 @@ public abstract class Item implements Reportable {
 
     public boolean areDetailsHidden() {
         return HIDDEN.equals(description);
+    }
+
+    /**
+     * Only found items have a secret answer, so there is nothing to hide by default.
+     */
+    protected void hideSecretAnswer() {
     }
 
     /**

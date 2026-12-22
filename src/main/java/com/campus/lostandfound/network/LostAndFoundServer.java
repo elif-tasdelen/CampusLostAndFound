@@ -201,9 +201,24 @@ public class LostAndFoundServer {
                 case APPROVE_CLAIM -> {
                     requireAdmin(source);
                     Item updated = repository.approveClaim(msg.getItemId(), msg.getClaimId());
-                    String notice = String.format("Ownership claim approved! '%s' marked as Returned.",
+                    String notice = String.format("Ownership claim approved! '%s' is ready for pickup.",
                             updated.getName());
                     broadcastItem(MessageType.ITEM_UPDATED, updated, notice);
+                }
+
+                case SET_QUESTION -> {
+                    requireAdmin(source);
+                    Item updated = repository.setSecretQuestion(msg.getItemId(),
+                            msg.getSecretQuestion(), msg.getSecretAnswer());
+                    broadcastItem(MessageType.ITEM_UPDATED, updated,
+                            String.format("The secret question of '%s' was updated.", updated.getName()));
+                }
+
+                case COMPLETE_HANDOVER -> {
+                    requireAdmin(source);
+                    Item updated = repository.completeHandover(msg.getItemId(), msg.getHandoverCode());
+                    broadcastItem(MessageType.ITEM_UPDATED, updated,
+                            String.format("'%s' was handed over to its owner.", updated.getName()));
                 }
 
                 case REJECT_CLAIM -> {
@@ -253,7 +268,8 @@ public class LostAndFoundServer {
             }
             // Rebuilt here, so the claimant is always the logged-in user.
             OwnershipClaim claim = new OwnershipClaim(msg.getItemId(), source.getUser(),
-                    msg.getClaim().getProofDescription(), msg.getClaim().getContactNote());
+                    msg.getClaim().getProofDescription(), msg.getClaim().getContactNote(),
+                    msg.getClaim().getQuestionAnswer());
             Item updated = repository.addClaim(msg.getItemId(), claim);
             String notice = String.format("New ownership claim on '%s' by %s",
                     updated.getName(),
@@ -272,10 +288,10 @@ public class LostAndFoundServer {
     }
 
     /**
-     * Admins see everything; other users get a copy without the item details and other people's claims.
+     * Admins see everything except the handover code; other users get a copy without the item details and other people's claims.
      */
     private Item visibleTo(ClientHandler client, Item item) {
-        return client.isAdmin() ? item : item.copyFor(client.getUser());
+        return client.isAdmin() ? item.copyForAdmin() : item.copyFor(client.getUser());
     }
 
     /**

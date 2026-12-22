@@ -36,13 +36,24 @@
             <VBox fx:id="adminBox" styleClass="card" spacing="10" VBox.vgrow="ALWAYS">
                 <Label text="Item" styleClass="section-title"/>
                 <Label fx:id="itemDetailsLabel" wrapText="true" minHeight="-Infinity"/>
+                <HBox fx:id="questionEditBox" spacing="8" alignment="CENTER_LEFT">
+                    <TextField fx:id="newQuestionField" promptText="Secret question (e.g., What color is the sticker?)" HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="correctAnswerField" promptText="Correct answer" prefWidth="170"/>
+                    <Button text="Save Question" styleClass="secondary-button" onAction="#onSaveQuestion"/>
+                </HBox>
                 <Label text="Requests" styleClass="section-title"/>
                 <ListView fx:id="claimsListView" prefHeight="110" VBox.vgrow="ALWAYS"/>
                 <Label fx:id="selectedClaimDetailLabel" wrapText="true" minHeight="-Infinity"/>
                 <HBox spacing="10">
                     <Button fx:id="approveClaimButton" text="Approve" styleClass="success-button" onAction="#onApproveClaim"/>
                     <Button fx:id="rejectClaimButton" text="Reject" styleClass="danger-button" onAction="#onRejectClaim"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <HBox fx:id="handoverBox" spacing="8" alignment="CENTER_LEFT">
+                        <TextField fx:id="handoverCodeField" promptText="Code from the owner" prefWidth="150"/>
+                        <Button text="Hand Over" styleClass="primary-button" onAction="#onHandOver"/>
+                    </HBox>
                 </HBox>
+                <Label fx:id="adminMessageLabel" wrapText="true" style="-fx-text-fill: #475569;"/>
             </VBox>
 
             <!-- Student: write a request -->
@@ -50,6 +61,10 @@
                 <Label text="Describe the item so the admin can check that it is yours: color, brand, marks, contents, where you lost it."
                        wrapText="true"/>
                 <TextArea fx:id="proofArea" promptText="Details only the owner knows" prefRowCount="6" wrapText="true"/>
+                <VBox fx:id="questionBox" spacing="6">
+                    <Label fx:id="questionLabel" wrapText="true" style="-fx-font-weight: bold;"/>
+                    <TextField fx:id="answerField" promptText="Your answer"/>
+                </VBox>
                 <Label text="Contact note (optional)"/>
                 <TextField fx:id="contactNoteField" promptText="e.g., Available after 14:00 at the library"/>
                 <Label fx:id="claimErrorLabel" wrapText="true" styleClass="login-error"/>

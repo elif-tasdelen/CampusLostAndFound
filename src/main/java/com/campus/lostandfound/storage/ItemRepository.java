@@ -29,6 +29,10 @@ public interface ItemRepository {
 
     Item rejectClaim(String itemId, String claimId);
 
+    Item setSecretQuestion(String itemId, String question, String answer);
+
+    Item completeHandover(String itemId, String code);
+
     /**
      * Deletes the item together with its claims and returns the deleted item.
      */

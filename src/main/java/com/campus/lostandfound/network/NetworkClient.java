@@ -282,6 +282,14 @@ public class NetworkClient {
         sendAsync(NetworkMessage.rejectClaim(clientName, itemId, claimId));
     }
 
+    public void sendSecretQuestion(String itemId, String question, String answer) {
+        sendAsync(NetworkMessage.setQuestion(clientName, itemId, question, answer));
+    }
+
+    public void sendHandoverCode(String itemId, String code) {
+        sendAsync(NetworkMessage.completeHandover(clientName, itemId, code));
+    }
+
     private void sendAsync(NetworkMessage msg) {
         if (!connected) {
             refuseWaitingClaim("Not connected to server.");

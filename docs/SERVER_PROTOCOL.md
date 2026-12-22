@@ -20,9 +20,11 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 | `SYNC_ALL` | - | Herkes | `ALL_ITEMS_RESPONSE` |
 | `REPORT_ITEM` | `item` | Herkes | Herkese `ITEM_ADDED` |
 | `SUBMIT_CLAIM` | `itemId`, `claim` | Herkes | Gönderene `CLAIM_ACCEPTED` veya `CLAIM_REFUSED`. Kabul edilirse adminlere ve gönderene `ITEM_UPDATED` |
-| `APPROVE_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Herkese `ITEM_UPDATED`, eşya `RETURNED` olur |
+| `APPROVE_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Herkese `ITEM_UPDATED`, eşya `READY_FOR_PICKUP` olur ve teslim kodu oluşur |
+| `COMPLETE_HANDOVER` | `itemId`, `handoverCode` | Yalnızca admin | Kod doğruysa herkese `ITEM_UPDATED`, eşya `RETURNED` olur. Yanlışsa `ERROR` |
 | `REJECT_CLAIM` | `itemId`, `claimId` | Yalnızca admin | Adminlere ve isteğin sahibine `ITEM_UPDATED`, eşyanın durumu değişmez |
-| `UPDATE_STATUS` | `itemId`, `status` | Yalnızca admin | Herkese `ITEM_UPDATED` |
+| `SET_QUESTION` | `itemId`, `secretQuestion`, `secretAnswer` | Yalnızca admin | Herkese `ITEM_UPDATED`, cevap yalnızca adminlere gider |
+| `UPDATE_STATUS` | `itemId`, `status` | Yalnızca admin | Herkese `ITEM_UPDATED`. Bulunan eşya bu yolla `RETURNED` yapılamaz, teslim kodu gerekir |
 | `DELETE_ITEM` | `itemId` | Admin her ilanı, öğrenci yalnızca kendi kayıp ilanını (`item.canBeDeletedBy(user)`) | Herkese `ITEM_DELETED`, ilan ve istekleri kalıcı olarak silinir |
 
 `LOGIN` ve `SUBMIT_CLAIM` dışındaki bir istek kabul edilmezse yalnızca gönderene `ERROR` gelir, nedeni `message` alanındadır.
@@ -32,7 +34,15 @@ Bağlantı TCP'dir (varsayılan port 5555), mesajlar `NetworkMessage` nesnesi ol
 Server isteği şu durumlarda kaydetmez ve `CLAIM_REFUSED` gönderir:
 - Eşyanın durumu `FOUND` değilse.
 - Eşyayı isteği gönderen kişi bildirmişse.
+- Eşyanın gizli sorusu varsa ve cevap boşsa.
 - Aynı kişinin bu eşya için bekleyen bir isteği varsa. Admin reddettikten sonra yeniden istek gönderilebilir.
+
+### Gizli soru ve teslim kodu
+
+- Admin, bulunan eşyaya isteğe bağlı bir soru ve doğru cevabını ekler (`sendSecretQuestion`). Soru herkese, doğru cevap yalnızca adminlere gider. Bekleyen istek varken veya eşya `FOUND` değilken soru değişmez. İkisi boş gönderilirse soru silinir. Soru varsa cevapsız istek kabul edilmez.
+- Onayda server 6 haneli bir kod üretir. `claim.getHandoverCode()` yalnızca isteği onaylanan öğrencide doludur, admin'e giden kopyada `null` gelir.
+- Öğrenci kodu teslimde söyler, admin `sendHandoverCode` ile gönderir. Kod bir kez kullanılır.
+- Öğrenci gelmezse admin durumu yeniden `FOUND` yapar: onay iptal olur, kod geçersizleşir.
 
 `CLAIM_REFUSED` ile admin'in reddetmesi farklıdır: ilkinde istek hiç kaydedilmez, ikincisinde kayıtlı isteğin durumu `REJECTED` olur.
 
@@ -92,6 +102,8 @@ client.login(studentId, password, adminLogin);
 | `sendNewItem(item)` | İlan verir |
 | `sendOwnershipClaim(itemId, claim)` | Sahiplik isteği gönderir |
 | `sendApproveClaim(itemId, claimId)` | İsteği onaylar (admin) |
+| `sendSecretQuestion(itemId, question, answer)` | Gizli soruyu ekler, değiştirir veya siler (admin) |
+| `sendHandoverCode(itemId, code)` | Teslim kodunu gönderir (admin) |
 | `sendRejectClaim(itemId, claimId)` | İsteği reddeder (admin) |
 | `sendStatusUpdate(itemId, status)` | Durumu değiştirir (admin) |
 | `sendDeleteItem(itemId)` | İlanı siler (admin veya kayıp ilanın sahibi) |

@@ -21,6 +21,9 @@ public class NetworkMessage implements Serializable {
     private String senderName;
     private String itemId;
     private String claimId;
+    private String handoverCode;
+    private String secretQuestion;
+    private String secretAnswer;
     private ItemStatus status;
     private Item item;
     private OwnershipClaim claim;
@@ -131,6 +134,23 @@ public class NetworkMessage implements Serializable {
         return msg;
     }
 
+    public static NetworkMessage setQuestion(String senderName, String itemId, String question, String answer) {
+        NetworkMessage msg = new NetworkMessage(MessageType.SET_QUESTION);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.secretQuestion = question;
+        msg.secretAnswer = answer;
+        return msg;
+    }
+
+    public static NetworkMessage completeHandover(String senderName, String itemId, String code) {
+        NetworkMessage msg = new NetworkMessage(MessageType.COMPLETE_HANDOVER);
+        msg.setSenderName(senderName);
+        msg.setItemId(itemId);
+        msg.handoverCode = code;
+        return msg;
+    }
+
     public static NetworkMessage deleteItem(String senderName, String itemId) {
         NetworkMessage msg = new NetworkMessage(MessageType.DELETE_ITEM);
         msg.setSenderName(senderName);
@@ -214,6 +234,18 @@ public class NetworkMessage implements Serializable {
 
     public void setClaimId(String claimId) {
         this.claimId = claimId;
+    }
+
+    public String getSecretQuestion() {
+        return secretQuestion;
+    }
+
+    public String getSecretAnswer() {
+        return secretAnswer;
+    }
+
+    public String getHandoverCode() {
+        return handoverCode;
     }
 
     public ItemStatus getStatus() {
