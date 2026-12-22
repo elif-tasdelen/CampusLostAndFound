@@ -17,22 +17,26 @@ public class ClientHandler implements Runnable {
 
     private final Socket socket;
     private final LostAndFoundServer server;
-    private final ObjectOutputStream outputStream;
-    private final ObjectInputStream inputStream;
+    // Stays null until both streams are ready; sendMessage() skips this client until then.
+    private volatile ObjectOutputStream outputStream;
     private volatile boolean active = true;
 
-    public ClientHandler(Socket socket, LostAndFoundServer server) throws IOException {
+    public ClientHandler(Socket socket, LostAndFoundServer server) {
         this.socket = socket;
         this.server = server;
-        // Always construct and flush ObjectOutputStream before ObjectInputStream to avoid header deadlock.
-        this.outputStream = new ObjectOutputStream(socket.getOutputStream());
-        this.outputStream.flush();
-        this.inputStream = new ObjectInputStream(socket.getInputStream());
     }
 
     @Override
     public void run() {
         try {
+            // Opened here, on this client's own thread: ObjectInputStream waits for the client's first
+            // bytes, and a silent client must not block the Server-Acceptor thread.
+            // Always construct and flush ObjectOutputStream before ObjectInputStream to avoid header deadlock.
+            ObjectOutputStream newOutputStream = new ObjectOutputStream(socket.getOutputStream());
+            newOutputStream.flush();
+            ObjectInputStream inputStream = new ObjectInputStream(socket.getInputStream());
+            outputStream = newOutputStream;
+
             // Send current catalog immediately upon connection
             sendMessage(NetworkMessage.allItemsResponse(server.getAllItems()));
             sendMessage(NetworkMessage.notification("Connected to Campus Lost & Found Server."));
@@ -57,7 +61,7 @@ public class ClientHandler implements Runnable {
      * Thread-safe serialized send; resets object cache so updated items/claims are transmitted cleanly.
      */
     public synchronized void sendMessage(NetworkMessage message) {
-        if (!active || socket.isClosed()) {
+        if (!active || outputStream == null || socket.isClosed()) {
             return;
         }
         try {
