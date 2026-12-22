@@ -199,7 +199,10 @@ public class DashboardController {
         detailClaimsLabel.setText("Ownership Claims Submitted: " + item.getClaims().size());
 
         updateStatusCombo.setValue(item.getStatus());
-        updateStatusButton.setDisable(false);
+        // Durum guncelleme yalnizca admin hesabina acik
+        boolean admin = session.getCurrentUser() != null && session.getCurrentUser().isAdmin();
+        updateStatusButton.setDisable(!admin);
+        updateStatusCombo.setDisable(!admin);
         openClaimButton.setDisable(false);
     }
 
@@ -247,6 +250,11 @@ public class DashboardController {
 
     @FXML
     protected void onUpdateStatus() {
+        if (session.getCurrentUser() == null || !session.getCurrentUser().isAdmin()) {
+            session.showAlert(Alert.AlertType.WARNING, "No Permission",
+                    "Only the admin account can change item status.");
+            return;
+        }
         Item selected = itemsTable.getSelectionModel().getSelectedItem();
         ItemStatus nextStatus = updateStatusCombo.getValue();
         if (selected == null || nextStatus == null) {
