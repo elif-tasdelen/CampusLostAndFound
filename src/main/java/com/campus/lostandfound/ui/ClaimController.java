@@ -61,6 +61,8 @@ public class ClaimController {
                         + (newC.getContactNote().isEmpty() ? "" : "\nNote: " + newC.getContactNote()));
                 Item current = session.getSelectedItem();
                 boolean canApprove = current != null
+                        && session.getCurrentUser() != null
+                        && session.getCurrentUser().isAdmin()
                         && current.getStatus() != ItemStatus.RETURNED
                         && newC.getStatus() == ClaimStatus.PENDING;
                 approveClaimButton.setDisable(!canApprove);
@@ -127,6 +129,10 @@ public class ClaimController {
 
     @FXML
     protected void onApproveClaim() {
+        if (session.getCurrentUser() == null || !session.getCurrentUser().isAdmin()) {
+            claimErrorLabel.setText("Only the admin account can approve claims.");
+            return;
+        }
         Item item = session.getSelectedItem();
         OwnershipClaim selected = claimsListView.getSelectionModel().getSelectedItem();
         if (item == null || selected == null) {
