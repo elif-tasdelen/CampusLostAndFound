@@ -27,7 +27,6 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
 - Item details (description, location, reporter) are removed on the server before an item is sent to other students, so they cannot be used for a fake claim
 - Secret question: the admin can add a question to a found item; the correct answer is never sent to students
 - Item ID: the server gives every item its own random 6-digit ID. Only the admin and the student whose request is approved can see it. The student tells it at pickup, and the admin must enter it to return the item. If the admin cancels the approval, knowing the ID does not help anymore
-- Message types and `NetworkClient` usage (in Turkish): [docs/SERVER_PROTOCOL.md](docs/SERVER_PROTOCOL.md)
 
 ### 4. Multithreading (`network/` & `service/`)
 - **Server:**
