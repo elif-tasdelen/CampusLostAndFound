@@ -21,7 +21,7 @@ public class NetworkMessage implements Serializable {
     private String senderName;
     private String itemId;
     private String claimId;
-    private String handoverCode;
+    private String pickupId;
     private String secretQuestion;
     private String secretAnswer;
     private ItemStatus status;
@@ -143,11 +143,12 @@ public class NetworkMessage implements Serializable {
         return msg;
     }
 
-    public static NetworkMessage completeHandover(String senderName, String itemId, String code) {
+    public static NetworkMessage completeHandover(String senderName, String itemId, String claimId, String pickupId) {
         NetworkMessage msg = new NetworkMessage(MessageType.COMPLETE_HANDOVER);
         msg.setSenderName(senderName);
         msg.setItemId(itemId);
-        msg.handoverCode = code;
+        msg.setClaimId(claimId);
+        msg.pickupId = pickupId;
         return msg;
     }
 
@@ -244,8 +245,8 @@ public class NetworkMessage implements Serializable {
         return secretAnswer;
     }
 
-    public String getHandoverCode() {
-        return handoverCode;
+    public String getPickupId() {
+        return pickupId;
     }
 
     public ItemStatus getStatus() {

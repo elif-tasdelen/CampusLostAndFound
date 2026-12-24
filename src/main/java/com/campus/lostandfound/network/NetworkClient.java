@@ -286,8 +286,11 @@ public class NetworkClient {
         sendAsync(NetworkMessage.setQuestion(clientName, itemId, question, answer));
     }
 
-    public void sendHandoverCode(String itemId, String code) {
-        sendAsync(NetworkMessage.completeHandover(clientName, itemId, code));
+    /**
+     * itemId and claimId are the internal ones; pickupId is the 6-digit ID told by the student.
+     */
+    public void sendHandover(String itemId, String claimId, String pickupId) {
+        sendAsync(NetworkMessage.completeHandover(clientName, itemId, claimId, pickupId));
     }
 
     private void sendAsync(NetworkMessage msg) {

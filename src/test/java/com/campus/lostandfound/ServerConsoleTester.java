@@ -32,7 +32,7 @@ public class ServerConsoleTester {
             port = Integer.parseInt(args[0]);
         }
         while (true) {
-            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 8 Sil | 9 Teslim kodu | 10 Gizli soru | 0 Çıkış");
+            System.out.println("\n1 Giriş | 2 Listele | 3 İlan ver | 4 İstek gönder | 5 Onayla | 6 Reddet | 7 Durum değiştir | 8 Sil | 9 Teslim et | 10 Gizli soru | 0 Çıkış");
             String choice = ask("Seçim");
             if (choice.equals("0")) {
                 break;
@@ -76,7 +76,7 @@ public class ServerConsoleTester {
             case "7" -> client.sendStatusUpdate(askItem().getId(),
                     ItemStatus.valueOf(ask("Yeni durum (LOST, FOUND, RETURNED)").toUpperCase(java.util.Locale.ROOT)));
             case "10" -> client.sendSecretQuestion(askItem().getId(), ask("Gizli soru"), ask("Doğru cevap"));
-            case "9" -> client.sendHandoverCode(askItem().getId(), ask("Teslim kodu"));
+            case "9" -> client.sendHandover(askItem().getId(), ask("İstek kodu"), ask("Eşya ID'si (6 rakam)"));
             case "8" -> client.sendDeleteItem(askItem().getId());
             default -> System.out.println("Menüden bir sayı seçin.");
         }
@@ -130,11 +130,11 @@ public class ServerConsoleTester {
         }
         for (int i = 0; i < ITEMS.size(); i++) {
             Item item = ITEMS.get(i);
-            System.out.println((i + 1) + ") " + item.getReportSummary());
+            System.out.println((i + 1) + ") " + item.getReportSummary()
+                    + " | Eşya ID: " + item.getPickupId());
             for (OwnershipClaim claim : item.getClaims()) {
                 System.out.println("      istek " + claim + " | kanıt: " + claim.getProofDescription()
-                        + " | iletişim: " + claim.getContactNote() + " | cevap: " + claim.getQuestionAnswer()
-                        + " | teslim kodu: " + claim.getHandoverCode());
+                        + " | iletişim: " + claim.getContactNote() + " | cevap: " + claim.getQuestionAnswer());
             }
         }
     }

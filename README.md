@@ -16,7 +16,7 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
 1. `login-view.fxml` (`LoginController`) — Student login and admin login tabs; the server checks the password
 2. `dashboard-view.fxml` (`DashboardController`) — Item list with search and status filter. Students see only what is lost or found; the admin also sees the details, the waiting requests, the status change and the delete button
 3. `report-item-view.fxml` (`ReportItemController`) — Report `LostItem` or register `FoundItem` with dynamic polymorphic fields
-4. `claim-view.fxml` (`ClaimController`) — Students describe the item in a request; the admin compares it with the item and approves (item becomes `READY_FOR_PICKUP`) or rejects it, and enters the handover code of the owner (item becomes `RETURNED`)
+4. `claim-view.fxml` (`ClaimController`) — Students describe the item in a request; the admin compares it with the item and approves (item becomes `READY_FOR_PICKUP`) or rejects it, and enters the item ID told by that student (item becomes `RETURNED`)
 5. `analytics-view.fxml` (`AnalyticsController`) — Data visualization (`PieChart` by status, `BarChart` by category)
 
 ### 3. Networking (`network/`)
@@ -26,7 +26,7 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
 - Proof and contact notes of a claim are sent only to admins and to the person who made the claim
 - Item details (description, location, reporter) are removed on the server before an item is sent to other students, so they cannot be used for a fake claim
 - Secret question: the admin can add a question to a found item; the correct answer is never sent to students
-- Handover code: on approval the server creates a 6-digit code and sends it only to the owner. The admin must enter it to return the item
+- Item ID: the server gives every item its own random 6-digit ID. Only the admin and the student whose request is approved can see it. The student tells it at pickup, and the admin must enter it to return the item. If the admin cancels the approval, knowing the ID does not help anymore
 - Message types and `NetworkClient` usage (in Turkish): [docs/SERVER_PROTOCOL.md](docs/SERVER_PROTOCOL.md)
 
 ### 4. Multithreading (`network/` & `service/`)
@@ -40,7 +40,7 @@ Multiple JavaFX screens with CSS styling (`styles.css`):
   - Async request sender (`ExecutorService`) keeping the JavaFX Application Thread responsive
 
 ### 5. Persistent Data Storage (`storage/`)
-- `ItemRepository` & `FileItemRepository` using `ReentrantReadWriteLock` and atomic file writes to `data/campus_items.dat` (pre-seeded with initial campus items on first run).
+- `ItemRepository` & `FileItemRepository` using `ReentrantReadWriteLock` and atomic file writes to `data/campus_items.dat` (pre-seeded with initial campus items on first run). Items saved by an older version get their item ID when the server starts. If the file cannot be read, the server does not start, so the items are never replaced.
 - `UserRepository` & `FileUserRepository` keep the accounts in `data/users.dat`. Passwords are stored as salted `PBKDF2WithHmacSHA256` hashes (`PasswordHasher`).
 
 ## Running in IntelliJ IDEA

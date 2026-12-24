@@ -62,6 +62,7 @@
                 <Label fx:id="detailInfoLabel" wrapText="true" style="-fx-text-fill: #475569;"/>
 
                 <VBox fx:id="detailsBox" spacing="8">
+                    <Label fx:id="detailIdLabel" wrapText="true" style="-fx-font-weight: bold;"/>
                     <Label fx:id="detailDescriptionLabel" wrapText="true"/>
                     <Label fx:id="detailLocationLabel" wrapText="true"/>
                     <Label fx:id="detailSpecificLabel" wrapText="true"/>

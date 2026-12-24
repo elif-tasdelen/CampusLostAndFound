@@ -47,11 +47,12 @@
                 <HBox spacing="10">
                     <Button fx:id="approveClaimButton" text="Approve" styleClass="success-button" onAction="#onApproveClaim"/>
                     <Button fx:id="rejectClaimButton" text="Reject" styleClass="danger-button" onAction="#onRejectClaim"/>
+                </HBox>
+                <HBox fx:id="handoverBox" spacing="8" alignment="CENTER_LEFT">
+                    <Label fx:id="pickupStudentLabel" style="-fx-font-weight: bold;"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <HBox fx:id="handoverBox" spacing="8" alignment="CENTER_LEFT">
-                        <TextField fx:id="handoverCodeField" promptText="Code from the owner" prefWidth="150"/>
-                        <Button text="Hand Over" styleClass="primary-button" onAction="#onHandOver"/>
-                    </HBox>
+                    <TextField fx:id="pickupIdField" promptText="Item ID from the student" prefWidth="180"/>
+                    <Button text="Hand Over" styleClass="primary-button" onAction="#onHandOver"/>
                 </HBox>
                 <Label fx:id="adminMessageLabel" wrapText="true" style="-fx-text-fill: #475569;"/>
             </VBox>

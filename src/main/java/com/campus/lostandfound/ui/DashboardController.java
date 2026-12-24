@@ -62,6 +62,8 @@ public class DashboardController {
     @FXML
     private VBox detailsBox;
     @FXML
+    private Label detailIdLabel;
+    @FXML
     private Label detailLocationLabel;
     @FXML
     private Label detailReporterLabel;
@@ -161,6 +163,9 @@ public class DashboardController {
         detailTitleLabel.setText(item.getName());
         detailInfoLabel.setText(item.getCategory().getDisplayName() + "  |  " + item.getStatus().getDisplayName()
                 + "  |  " + item.getFormattedReportedAt());
+        // Only the admin and the approved student get the ID from the server.
+        setVisible(detailIdLabel, item.getPickupId() != null);
+        detailIdLabel.setText("Item ID: " + item.getPickupId());
         detailLocationLabel.setText("Location: " + item.getLocation());
         detailReporterLabel.setText("Reported by: " + item.getReporter()
                 + (admin ? ", " + item.getReporter().getEmail() : ""));
@@ -180,8 +185,8 @@ public class DashboardController {
             boolean waiting = myRequest != null && myRequest.getStatus() == ClaimStatus.PENDING;
             if (myRequest != null) {
                 requestLabel.setText("Your request: " + myRequest.getStatus().getDisplayName());
-                if (myRequest.getHandoverCode() != null) {
-                    requestLabel.setText("Your request is approved.\nHandover code: " + myRequest.getHandoverCode()
+                if (item.getPickupId() != null && item.getStatus() == ItemStatus.READY_FOR_PICKUP) {
+                    requestLabel.setText("Your request is approved.\nItem ID: " + item.getPickupId()
                             + "\nTell it to the admin when you pick up the item.");
                 }
             }

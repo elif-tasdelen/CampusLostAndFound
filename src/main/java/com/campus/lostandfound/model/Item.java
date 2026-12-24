@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -27,8 +28,10 @@ public abstract class Item implements Reportable {
 
     private static final String HIDDEN = "Only the admin can see this.";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int PICKUP_ID_COUNT = 1_000_000; // 6 digits
 
-    private final String id;
+    private final String id; // used inside the program, every client knows it
+    private String pickupId; // 6 digits as text, so zeros at the start are kept; set by the server
     private String name;
     private ItemCategory category;
     private String description;
@@ -60,6 +63,22 @@ public abstract class Item implements Reportable {
     @Override
     public String getId() {
         return id;
+    }
+
+    /**
+     * The 6-digit ID of the item. The server sends it only to the admin and to the student
+     * whose request is approved; for everybody else it is null.
+     */
+    public String getPickupId() {
+        return pickupId;
+    }
+
+    public void setPickupId(String pickupId) {
+        this.pickupId = pickupId;
+    }
+
+    public static String randomPickupId() {
+        return String.format(Locale.ROOT, "%06d", RANDOM.nextInt(PICKUP_ID_COUNT));
     }
 
     public String getName() {
@@ -119,22 +138,21 @@ public abstract class Item implements Reportable {
 
     /**
      * Status change by the admin. A found item cannot be marked as returned here,
-     * because that needs the handover code of the owner.
+     * because that needs the item ID from the approved student.
      */
     public void changeStatus(ItemStatus newStatus) {
         if (newStatus == ItemStatus.READY_FOR_PICKUP) {
             throw new InvalidItemDataException("Approve a request to make an item ready for pickup.");
         }
-        boolean needsCode = getReportType().equals("FOUND") || status == ItemStatus.READY_FOR_PICKUP;
-        if (newStatus == ItemStatus.RETURNED && needsCode) {
-            throw new InvalidItemDataException("This item needs the handover code of its owner.");
+        boolean needsId = getReportType().equals("FOUND") || status == ItemStatus.READY_FOR_PICKUP;
+        if (newStatus == ItemStatus.RETURNED && needsId) {
+            throw new InvalidItemDataException("This item can be returned only with its item ID.");
         }
         setStatus(newStatus);
-        // The item is open again, so an earlier approval and its code are no longer valid.
+        // The item is open again, so an earlier approval is no longer valid.
         for (OwnershipClaim claim : claims) {
             if (claim.getStatus() == ClaimStatus.APPROVED) {
                 claim.setStatus(ClaimStatus.REJECTED);
-                claim.setHandoverCode(null);
             }
         }
     }
@@ -177,37 +195,49 @@ public abstract class Item implements Reportable {
     }
 
     /**
-     * Approves one claim, rejects the other pending ones and creates the 6-digit handover code.
+     * Approves one claim and rejects all others. From now on this student can see the item ID.
      */
     public void approveClaim(String claimId) {
         OwnershipClaim target = findPendingClaim(claimId);
-
         for (OwnershipClaim claim : claims) {
-            if (claim.getClaimId().equals(claimId)) {
-                claim.setStatus(ClaimStatus.APPROVED);
-            } else if (claim.getStatus() == ClaimStatus.PENDING) {
-                claim.setStatus(ClaimStatus.REJECTED);
-            }
+            claim.setStatus(ClaimStatus.REJECTED);
         }
-        target.setHandoverCode(String.format("%06d", RANDOM.nextInt(1_000_000)));
+        target.setStatus(ClaimStatus.APPROVED);
         this.status = ItemStatus.READY_FOR_PICKUP;
     }
 
     /**
-     * The owner tells the code to the admin when picking up the item. Only the right code returns the item.
+     * The claim that is approved now, or null. An approval counts only while the item is
+     * ready for pickup or returned. Files of older versions can also contain earlier approvals,
+     * so the newest one is used.
      */
-    public void completeHandover(String code) {
+    public OwnershipClaim getApprovedClaim() {
+        OwnershipClaim approved = null;
+        if (status == ItemStatus.READY_FOR_PICKUP || status == ItemStatus.RETURNED) {
+            for (OwnershipClaim claim : claims) {
+                if (claim.getStatus() == ClaimStatus.APPROVED) {
+                    approved = claim;
+                }
+            }
+        }
+        return approved;
+    }
+
+    /**
+     * The approved student tells the item ID to the admin when picking up the item.
+     * The ID never changes, so knowing it is not enough: the given claim must still be the approved one.
+     */
+    public void completeHandover(String claimId, String enteredId) {
         if (status != ItemStatus.READY_FOR_PICKUP) {
             throw new InvalidClaimException("This item is not waiting for pickup.");
         }
-        OwnershipClaim approved = claims.stream()
-                .filter(c -> c.getStatus() == ClaimStatus.APPROVED)
-                .findFirst()
-                .orElseThrow(() -> new InvalidClaimException("There is no approved request."));
-        if (approved.getHandoverCode() == null || !approved.getHandoverCode().equals(code)) {
-            throw new InvalidClaimException("Wrong handover code. The item was not returned.");
+        OwnershipClaim approved = getApprovedClaim();
+        if (approved == null || !approved.getClaimId().equals(claimId)) {
+            throw new InvalidClaimException("This request is not approved. The item was not returned.");
         }
-        approved.setHandoverCode(null); // a code works only once
+        if (pickupId == null || !pickupId.equals(enteredId)) {
+            throw new InvalidClaimException("Wrong item ID. The item was not returned.");
+        }
         this.status = ItemStatus.RETURNED;
     }
 
@@ -235,10 +265,11 @@ public abstract class Item implements Reportable {
 
     /**
      * Used by the server for a newly received report: the reporter is the logged-in user,
-     * and any claims or status set by the client are dropped.
+     * and any claims, status or item ID set by the client are dropped.
      */
     public void startAsNewReport(User loggedInUser) {
         this.reporter = loggedInUser;
+        this.pickupId = null;
         this.claims.clear();
         this.status = ItemStatus.valueOf(getReportType()); // "LOST" or "FOUND"
     }
@@ -261,24 +292,20 @@ public abstract class Item implements Reportable {
     }
 
     /**
-     * The admin sees everything except the handover code, which must come from the owner.
-     */
-    public Item copyForAdmin() {
-        Item copy = copy();
-        copy.claims.forEach(claim -> claim.setHandoverCode(null));
-        return copy;
-    }
-
-    /**
      * Returns the copy that a student may see. Claims of other people are always removed.
      * The details are hidden too, so nobody can use them to write a fake claim. Only the reporter
-     * and the person whose claim was approved keep the details.
+     * and the person whose claim is approved keep the details. Only the approved person
+     * gets the item ID, not even the reporter.
      */
     public Item copyFor(User viewer) {
         Item copy = copy();
         copy.claims.removeIf(claim -> !claim.getClaimant().equals(viewer));
         copy.hideSecretAnswer();
-        boolean approved = copy.claims.stream().anyMatch(claim -> claim.getStatus() == ClaimStatus.APPROVED);
+        OwnershipClaim approvedClaim = getApprovedClaim();
+        boolean approved = approvedClaim != null && approvedClaim.getClaimant().equals(viewer);
+        if (!approved) {
+            copy.pickupId = null;
+        }
         if (!reporter.equals(viewer) && !approved) {
             copy.description = HIDDEN;
             copy.location = HIDDEN;

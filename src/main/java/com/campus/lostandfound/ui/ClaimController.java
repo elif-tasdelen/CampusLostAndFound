@@ -51,7 +51,9 @@ public class ClaimController {
     @FXML
     private HBox handoverBox;
     @FXML
-    private TextField handoverCodeField;
+    private Label pickupStudentLabel;
+    @FXML
+    private TextField pickupIdField;
     @FXML
     private Label adminMessageLabel;
 
@@ -109,7 +111,8 @@ public class ClaimController {
         itemMetaLabel.setText(item.getCategory().getDisplayName() + "  |  " + item.getStatus().getDisplayName());
         String question = item instanceof FoundItem found ? found.getSecretQuestion() : null;
         if (session.isAdmin()) {
-            itemDetailsLabel.setText("Description: " + item.getDescription()
+            itemDetailsLabel.setText("Item ID: " + item.getPickupId()
+                    + "\nDescription: " + item.getDescription()
                     + "\nLocation: " + item.getLocation()
                     + "\n" + item.getSpecificDetails()
                     + "\nReported by: " + item.getReporter() + ", " + item.getReporter().getEmail());
@@ -118,7 +121,11 @@ public class ClaimController {
             questionEditBox.setVisible(item instanceof FoundItem);
             questionEditBox.setManaged(item instanceof FoundItem);
             questionEditBox.setDisable(waitingRequest || item.getStatus() != ItemStatus.FOUND);
-            handoverBox.setVisible(item.getStatus() == ItemStatus.READY_FOR_PICKUP);
+            OwnershipClaim approved = item.getApprovedClaim();
+            boolean ready = item.getStatus() == ItemStatus.READY_FOR_PICKUP && approved != null;
+            handoverBox.setVisible(ready);
+            handoverBox.setManaged(ready);
+            pickupStudentLabel.setText(ready ? "Hand over to: " + approved.getClaimant() : "");
             int selected = claimsListView.getSelectionModel().getSelectedIndex();
             claimsListView.getItems().setAll(item.getClaims());
             claimsListView.getSelectionModel().select(selected);
@@ -244,9 +251,11 @@ public class ClaimController {
     @FXML
     protected void onHandOver() {
         Item item = session.getSelectedItem();
-        if (item != null) {
-            session.getNetworkClient().sendHandoverCode(item.getId(), handoverCodeField.getText().trim());
-            handoverCodeField.clear();
+        // The claim shown on the screen is sent too, so the item cannot go to another student by mistake.
+        if (item != null && item.getApprovedClaim() != null) {
+            session.getNetworkClient().sendHandover(item.getId(), item.getApprovedClaim().getClaimId(),
+                    pickupIdField.getText().trim());
+            pickupIdField.clear();
         }
     }
 

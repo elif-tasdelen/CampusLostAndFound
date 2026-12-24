@@ -17,9 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -35,7 +37,7 @@ public class FileItemRepository implements ItemRepository {
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final List<Item> items = new ArrayList<>();
 
-    public FileItemRepository(Path storagePath) {
+    public FileItemRepository(Path storagePath) throws IOException {
         this.storagePath = storagePath;
         loadFromDisk();
     }
@@ -87,15 +89,18 @@ public class FileItemRepository implements ItemRepository {
     }
 
     @Override
-    public void save(Item item) {
+    public Item save(Item item) {
         if (item == null || !item.validateReport()) {
             throw new IllegalArgumentException("Invalid item report cannot be saved.");
         }
         lock.writeLock().lock();
         try {
             items.removeIf(existing -> existing.getId().equals(item.getId()));
-            items.add(0, item.copy());
+            Item saved = item.copy();
+            items.add(0, saved);
+            assignMissingPickupIds();
             persistInternal();
+            return saved.copy();
         } finally {
             lock.writeLock().unlock();
         }
@@ -169,11 +174,11 @@ public class FileItemRepository implements ItemRepository {
     }
 
     @Override
-    public Item completeHandover(String itemId, String code) {
+    public Item completeHandover(String itemId, String claimId, String pickupId) {
         lock.writeLock().lock();
         try {
             Item item = findByIdInternal(itemId);
-            item.completeHandover(code);
+            item.completeHandover(claimId, pickupId);
             persistInternal();
             return item.copy();
         } finally {
@@ -219,28 +224,47 @@ public class FileItemRepository implements ItemRepository {
                 .orElseThrow(() -> new ItemNotFoundException(itemId));
     }
 
-    @SuppressWarnings("unchecked")
-    private void loadFromDisk() {
+    /**
+     * Every item gets its own ID. Items from files of older versions get one when the server starts.
+     * Returns true if an ID was added.
+     */
+    private boolean assignMissingPickupIds() {
+        Set<String> usedIds = new HashSet<>();
+        for (Item item : items) {
+            usedIds.add(item.getPickupId());
+        }
+        boolean changed = false;
+        for (Item item : items) {
+            if (item.getPickupId() == null) {
+                String newId = Item.randomPickupId();
+                while (!usedIds.add(newId)) {
+                    newId = Item.randomPickupId();
+                }
+                item.setPickupId(newId);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private void loadFromDisk() throws IOException {
         lock.writeLock().lock();
         try {
             if (Files.exists(storagePath)) {
                 try (ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(storagePath))) {
-                    Object loaded = ois.readObject();
-                    if (loaded instanceof List<?> list) {
-                        items.clear();
-                        for (Object obj : list) {
-                            if (obj instanceof Item item) {
-                                items.add(item);
-                            }
-                        }
-                        return;
+                    for (Object obj : (List<?>) ois.readObject()) {
+                        items.add((Item) obj);
                     }
-                } catch (IOException | ClassNotFoundException e) {
-                    LOGGER.log(Level.WARNING, "Could not read existing data file, seeding defaults.", e);
+                } catch (IOException | ClassNotFoundException | ClassCastException e) {
+                    // Stop here instead of replacing the real items with the sample ones.
+                    throw new IOException("Items file could not be read: " + storagePath, e);
                 }
+            } else {
+                seedInitialData();
             }
-            seedInitialData();
-            persistInternal();
+            if (assignMissingPickupIds()) {
+                persistInternal();
+            }
         } finally {
             lock.writeLock().unlock();
         }

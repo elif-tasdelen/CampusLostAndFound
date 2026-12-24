@@ -22,7 +22,6 @@ public class OwnershipClaim implements Serializable {
     private final String questionAnswer;
     private final LocalDateTime submittedAt;
     private ClaimStatus status;
-    private String handoverCode;
 
     public OwnershipClaim(String itemId, User claimant, String proofDescription, String contactNote,
                           String questionAnswer) {
@@ -70,17 +69,6 @@ public class OwnershipClaim implements Serializable {
      */
     public String getQuestionAnswer() {
         return questionAnswer == null ? "" : questionAnswer; // null in files saved by older versions
-    }
-
-    /**
-     * Set when the admin approves the claim. The server sends it only to the claimant.
-     */
-    public String getHandoverCode() {
-        return handoverCode;
-    }
-
-    public void setHandoverCode(String handoverCode) {
-        this.handoverCode = handoverCode;
     }
 
     public LocalDateTime getSubmittedAt() {

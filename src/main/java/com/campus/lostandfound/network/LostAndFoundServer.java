@@ -163,12 +163,12 @@ public class LostAndFoundServer {
                 }
 
                 case REPORT_ITEM -> {
-                    Item newItem = msg.getItem();
-                    if (newItem == null || repository.findById(newItem.getId()).isPresent()) {
+                    Item received = msg.getItem();
+                    if (received == null || repository.findById(received.getId()).isPresent()) {
                         throw new InvalidItemDataException("This report is missing or was already sent.");
                     }
-                    newItem.startAsNewReport(source.getUser());
-                    repository.save(newItem);
+                    received.startAsNewReport(source.getUser());
+                    Item newItem = repository.save(received);
                     String notice = String.format("New %s report: %s",
                             newItem.getReportType(),
                             newItem.getName());
@@ -216,7 +216,8 @@ public class LostAndFoundServer {
 
                 case COMPLETE_HANDOVER -> {
                     requireAdmin(source);
-                    Item updated = repository.completeHandover(msg.getItemId(), msg.getHandoverCode());
+                    Item updated = repository.completeHandover(msg.getItemId(),
+                            msg.getClaimId(), msg.getPickupId());
                     broadcastItem(MessageType.ITEM_UPDATED, updated,
                             String.format("'%s' was handed over to its owner.", updated.getName()));
                 }
@@ -288,10 +289,10 @@ public class LostAndFoundServer {
     }
 
     /**
-     * Admins see everything except the handover code; other users get a copy without the item details and other people's claims.
+     * Admins see everything; other users get a copy without the item ID, the item details and other people's claims.
      */
     private Item visibleTo(ClientHandler client, Item item) {
-        return client.isAdmin() ? item.copyForAdmin() : item.copyFor(client.getUser());
+        return client.isAdmin() ? item : item.copyFor(client.getUser());
     }
 
     /**
